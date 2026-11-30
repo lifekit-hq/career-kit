@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PostToolUse: after an Edit/Write, check the touched file and report what is left.
+"""PostToolUse: after an Edit/Write/MultiEdit/NotebookEdit, check the touched file and report what is left.
 
   *.py under the repo            -> `ruff check --fix` on that file (safe fixes only);
                                     remaining findings go back to the model

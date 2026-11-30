@@ -30,25 +30,31 @@ import hooklib
 TAIL = 4000
 
 
-def suites_for(changed):
-    """Ordered, de-duplicated [(label, argv-after-python)] covering the changed repo-relative paths."""
+def suites_for(changed, exists=lambda path: True):
+    """Ordered, de-duplicated [(label, argv-after-python)] covering the changed repo-relative paths.
+
+    A suite whose start directory or script no longer exists (a deleted tool) is dropped: nothing is left to run.
+    """
     picked = {}
 
-    def add(label, *argv):
-        picked.setdefault(label, list(argv))
+    def add(label, *argv, needs):
+        if exists(needs):
+            picked.setdefault(label, list(argv))
 
     for rel in sorted(changed):
         parts = rel.split("/")
         if rel in ("generate.py", "test_generate.py") or parts[0] in ("data", "examples"):
-            add("test_generate", "-W", "error", "-m", "unittest", "test_generate")
+            add("test_generate", "-W", "error", "-m", "unittest", "test_generate", needs="test_generate.py")
         if parts[0] == "tools" and len(parts) > 2:
-            add(f"tools/{parts[1]}", "-W", "error", "-m", "unittest", "discover", "-s", f"tools/{parts[1]}")
+            d = f"tools/{parts[1]}"
+            add(d, "-W", "error", "-m", "unittest", "discover", "-s", d, needs=d)
         if rel.startswith(".claude/hooks/"):
-            add("tools/harness", "-W", "error", "-m", "unittest", "discover", "-s", "tools/harness")
+            add("tools/harness", "-W", "error", "-m", "unittest", "discover", "-s", "tools/harness", needs="tools/harness")
         if rel == "CLAUDE.md":
-            add("check_instruction_file", "tools/harness/check_instruction_file.py")
+            add("check_instruction_file", "tools/harness/check_instruction_file.py",
+                needs="tools/harness/check_instruction_file.py")
         if rel.startswith(".claude/rules/") or (parts[0] == "docs" and rel.endswith(".md")):
-            add("check_rules", "tools/harness/check_rules.py")
+            add("check_rules", "tools/harness/check_rules.py", needs="tools/harness/check_rules.py")
     return list(picked.items())
 
 
@@ -91,7 +97,7 @@ def main():
         hooklib.log("Stop", "-", "allow:already-continued")
         return 0
     try:
-        suites = suites_for(changed_files())
+        suites = suites_for(changed_files(), lambda path: (hooklib.ROOT / path).exists())
     except (OSError, subprocess.SubprocessError) as exc:
         hooklib.log("Stop", "-", "warn:git-failed", error=str(exc))
         print(f"harness warning: could not read the diff, no tests run: {exc}", file=sys.stderr)

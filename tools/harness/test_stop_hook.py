@@ -60,6 +60,12 @@ class Selection(unittest.TestCase):
         self.assertEqual(self.labels("tools/b/x.py", "tools/a/y.py", "tools/a/z.py"), ["tools/a", "tools/b"])
 
 
+    def test_a_suite_whose_directory_was_deleted_is_not_selected(self):
+        gone = lambda path: path != "tools/gone"
+        self.assertEqual([l for l, _ in self.hook.suites_for({"tools/gone/x.py", "tools/kept/y.py"}, gone)],
+                         ["tools/kept"])
+
+
 class StopHook(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp()).resolve()
@@ -111,6 +117,12 @@ class StopHook(unittest.TestCase):
         p = self.stop()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(self.last_decision(), "allow:green")
+
+    def test_allowed_when_a_whole_tool_directory_was_deleted(self):
+        shutil.rmtree(self.root / "tools" / "demo")
+        p = self.stop()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.last_decision(), "allow:nothing-testable-changed")
 
     def test_allowed_when_nothing_changed(self):
         p = self.stop()

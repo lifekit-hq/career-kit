@@ -82,6 +82,11 @@ class PreToolUseFiles(HookCase):
         cut.write_text("cv")
         self.blocked(self.pre("Edit", file_path=str(cut), old_string="cv", new_string="x"), "frozen-cut")
 
+    def test_allowed_edit_of_review_md_in_a_frozen_cut_folder(self):
+        review = self.root / f"clients/{CLIENT}/applications/co/1-role/v1/REVIEW.md"
+        review.write_text("skeleton")
+        self.allowed(self.pre("Edit", file_path=str(review), old_string="skeleton", new_string="done"))
+
     def test_allowed_new_file_in_an_application_folder(self):
         f = self.root / f"clients/{CLIENT}/applications/co/1-role/letter.md"
         self.allowed(self.pre("Write", file_path=str(f), content="hi"))
@@ -205,7 +210,22 @@ class PostToolUseMissingDeps(HookCase):
         v.write_text("headline: x\n")
         p = self.fire("post_tool_use.py", "Write", file_path=str(v), content="x")
         self.assertEqual((p.returncode, p.stdout), (0, ""))
-        self.assertIn("could not import", p.stderr)
+        self.assertIn("could not run", p.stderr)
+
+    def test_uv_resolution_failure_fails_open(self):
+        bindir = self.tmp / "bin"
+        bindir.mkdir()
+        fake = bindir / "uv"
+        fake.write_text("#!/bin/sh\necho 'error: Failed to fetch: pyyaml' >&2\nexit 2\n")
+        fake.chmod(0o755)
+        (self.root / "generate.py").write_text("")
+        (self.root / f"clients/{CLIENT}/profile.yml").write_text("name: x\n")
+        v = self.root / f"clients/{CLIENT}/variants/backend.yml"
+        v.write_text("headline: x\n")
+        env = self.env(PATH=f"{bindir}{os.pathsep}{os.environ['PATH']}")
+        p = self.fire("post_tool_use.py", "Write", env=env, file_path=str(v), content="x")
+        self.assertEqual((p.returncode, p.stdout), (0, ""))
+        self.assertIn("could not run", p.stderr)
 
 
 @unittest.skipUnless(shutil.which("python3") and subprocess.run(

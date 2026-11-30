@@ -6,7 +6,8 @@ Edit|Write|MultiEdit|NotebookEdit (exit 2, one-line reason on stderr):
   - .gitignore losing /clients|/build the rules that keep the private tree out of git
   - build/**                         generated; edit the YAML and regenerate
   - clients/*/captures/** (existing) snapshots are append-only evidence
-  - applications/*/*/v<N>/** (existing) a frozen cut is immutable
+  - applications/*/*/v<N>/{CV.pdf,CV.md,variant.yml,cv.rendercv.yaml} (existing)
+                                     a frozen cut is immutable; REVIEW.md stays editable
   - a tracked path (outside clients/ and build/) whose new text names a client
     or a real-looking LinkedIn id: client identity belongs in clients/ only
 Bash: destructive git (force push, push to main/master, reset --hard, clean -f,
@@ -48,7 +49,7 @@ def check_file(event):
             lost = (line not in after) if full_write else (line in before and line not in after)
             if lost:
                 return block("gitignore-private-rules", rel, f"the {line} rule keeps the private tree out of git; it stays.")
-    if path.exists() and re.search(r"/applications/[^/]+/[^/]+/v\d+/", path.as_posix()):
+    if path.exists() and re.search(r"/applications/[^/]+/[^/]+/v\d+/(CV\.pdf|CV\.md|variant\.yml|cv\.rendercv\.yaml)$", path.as_posix()):
         return block("frozen-cut", path.name, "a frozen cut is immutable; run career cv version for a new one.")
     if hooklib.private_zone(path):
         if "build" in parts and any(path.is_relative_to(r / "build") for r in hooklib.data_roots()):

@@ -89,9 +89,10 @@ def handle_client_yaml(path, hit):
     if proc is None:
         return 0
     out = (proc.stdout + proc.stderr).strip()
-    if proc.returncode != 0 and re.search(r"\b(ModuleNotFoundError|ImportError)\b", out):
+    launcher_failed = launcher[0] == "uv" and re.match(r"\s*(error:|\u00d7)", out)
+    if proc.returncode != 0 and (launcher_failed or re.search(r"\b(ModuleNotFoundError|ImportError)\b", out)):
         hooklib.log("PostToolUse", path.name, "warn:tool-missing:generate-deps")
-        print(f"harness warning: generate.py could not import its dependencies; skipped check of {path.name}", file=sys.stderr)
+        print(f"harness warning: generate.py could not run (dependencies unavailable); skipped check of {path.name}", file=sys.stderr)
         return 0
     if proc.returncode == 0:
         hooklib.log("PostToolUse", path.name, "merge-clean")

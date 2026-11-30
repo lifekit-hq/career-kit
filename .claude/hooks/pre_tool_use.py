@@ -85,22 +85,38 @@ def git_violation(argv):
             return "push to main/master"
     if sub == "reset" and "--hard" in flags:
         return "reset --hard"
-    if sub == "clean" and any(f.startswith("-") and not f.startswith("--") and "f" in f for f in flags):
+    if sub == "clean" and any(f == "--force" or (not f.startswith("--") and "f" in f) for f in flags):
         return "clean -f"
     if sub == "branch" and "-D" in flags:
         return "branch -D"
-    if sub in ("checkout", "restore") and "." in args:
+    unstage_only = sub == "restore" and bool({"--staged", "-S"} & set(flags)) and not {"--worktree", "-W"} & set(flags)
+    if sub in ("checkout", "restore") and "." in args and not unstage_only:
         return f"{sub} of the whole tree"
     return None
 
 
+def command_segments(command):
+    """argv lists of the simple commands in `command`; separators inside quotes do not split."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=";|&()<>\n")
+    lex.whitespace = " \t\r"
+    segments, current = [], []
+    for tok in lex:
+        if all(c in ";|&()<>\n" for c in tok):
+            segments.append(current)
+            current = []
+        else:
+            current.append(tok)
+    segments.append(current)
+    return [s for s in segments if s]
+
+
 def check_bash(event):
     command = (event.get("tool_input") or {}).get("command") or ""
-    for segment in re.split(r"&&|\|\||;|\||\n", command):
-        try:
-            argv = shlex.split(segment)
-        except ValueError:
-            continue
+    try:
+        segments = command_segments(command)
+    except ValueError:
+        return 0
+    for argv in segments:
         while argv and "=" in argv[0] and not argv[0].startswith("-"):  # VAR=x git ...
             argv = argv[1:]
         if argv and argv[0] == "git":

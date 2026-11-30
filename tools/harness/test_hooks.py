@@ -133,6 +133,29 @@ class PreToolUseFiles(HookCase):
                       file_path=str(home / f"clients/{CLIENT}/profile.yml"), content=f"name: {CLIENT}\n")
         self.allowed(p)
 
+    def test_blocked_private_data_from_a_linked_worktree(self):
+        main = self.tmp / "main"
+        (main / f"clients/{CLIENT}").mkdir(parents=True)
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(git + ["init", "-q"], cwd=main, check=True)
+        subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "init"], cwd=main, check=True)
+        wt = self.tmp / "wt"
+        subprocess.run(git + ["worktree", "add", "-q", str(wt)], cwd=main, check=True)
+        (wt / "docs").mkdir(exist_ok=True)
+        self.assertFalse((wt / "clients").exists())
+        env = {**self.env(), "CK_HOOK_ROOT": str(wt)}
+        p = self.fire("pre_tool_use.py", "Write", env=env,
+                      file_path=str(wt / "docs/notes.md"), content=f"met {CLIENT} today\n")
+        self.blocked(p, "private-data-in-public-path")
+
+    def test_warns_when_no_client_names_exist_anywhere(self):
+        shutil.rmtree(self.root / "clients")
+        p = self.pre("Write", file_path=str(self.root / "docs/notes.md"), content="plain\n")
+        self.allowed(p)
+        self.assertIn("client-identity check is inactive", p.stderr)
+        decisions = [json.loads(line)["decision"] for line in self.log.read_text().splitlines()]
+        self.assertIn("warn:no-client-names", decisions)
+
     def test_allowed_public_text_without_identities(self):
         self.allowed(self.pre("Write", file_path=str(self.root / "docs/notes.md"),
                               content="Ada Lovelace is the fabricated example client.\n"))
@@ -156,14 +179,17 @@ class PreToolUseGit(HookCase):
                     "git push origin HEAD:refs/heads/master", "git reset --hard HEAD~1",
                     "git clean -fd", "git branch -D old", "git checkout .", "git restore .",
                     "git -C /x reset --hard", "git push origin +feat", "git push origin +HEAD:refs/heads/main",
-                    "git push origin +main", "echo hi && git push --force-with-lease"):
+                    "git push origin +main", "echo hi && git push --force-with-lease",
+                    "git clean --force", "git commit -m 'note' && git reset --hard"):
             with self.subTest(cmd=cmd):
                 self.blocked(self.bash(cmd), "dangerous-git")
 
     def test_allowed_ordinary_git(self):
         for cmd in ("git push origin fm/feature", "git push -u origin HEAD", "git status",
                     "git reset --soft HEAD~1", "git branch -d merged", "git checkout -b x",
-                    "git restore --staged file.py", "git clean -n",
+                    "git restore --staged file.py", "git clean -n", "git restore --staged .",
+                    "git commit -m 'note; git reset --hard'", "echo 'a | git push --force' | cat",
+                    'git commit -m "wip && git clean -fd"',
                     'git commit -m "docs: mention git reset --hard and git push --force"', "ls"):
             with self.subTest(cmd=cmd):
                 self.allowed(self.bash(cmd))

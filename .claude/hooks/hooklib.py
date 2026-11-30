@@ -7,6 +7,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -51,10 +52,25 @@ def old_text(event):
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
+def main_checkout():
+    """The checkout that owns this worktree's git dir (clients/ is gitignored, so only it has one), or None."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=ROOT, capture_output=True,
+                             text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0 or not out.stdout.strip():
+        return None
+    return (ROOT / out.stdout.strip()).resolve().parent
+
+
 def data_roots():
-    """Directories whose clients/ and build/ trees are private: the checkout,
-    and $CAREER_KIT_HOME when set."""
+    """Directories whose clients/ and build/ trees are private: the checkout, the
+    main checkout when this is a linked worktree, and $CAREER_KIT_HOME when set."""
     roots = [ROOT]
+    main = main_checkout()
+    if main is not None and main not in roots:
+        roots.append(main)
     home = os.environ.get("CAREER_KIT_HOME", "")
     if home:
         roots.append(Path(home).expanduser().resolve())
@@ -83,7 +99,12 @@ def private_names():
 def identity_hit(text):
     """First client identity or real-looking LinkedIn id found in `text`, else None."""
     low = text.lower()
-    for name in private_names():
+    names = private_names()
+    if not names:
+        log("hooklib", ROOT, "warn:no-client-names")
+        print("hook warning: no client names found (no clients/ in the checkout, the main checkout or "
+              "$CAREER_KIT_HOME); the client-identity check is inactive.", file=sys.stderr)
+    for name in names:
         for form in {name.lower(), name.lower().replace("-", " "), name.lower().replace("-", "_")}:
             if form in low:
                 return name

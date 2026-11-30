@@ -24,7 +24,7 @@ class HookCase(unittest.TestCase):
         self.root = self.tmp / "repo"
         self.log = self.tmp / "hooks.log.jsonl"
         for d in ("docs", f"clients/{CLIENT}/variants", f"clients/{CLIENT}/captures/2026-01-01T00-00-00Z",
-                  "build/x", "applications/co/1-role/v1"):
+                  "build/x", f"clients/{CLIENT}/applications/co/1-role/v1"):
             (self.root / d).mkdir(parents=True)
         (self.root / "PRIVATE.md").write_text("# private\n")
         (self.root / ".gitignore").write_text("/clients\n/build\n__pycache__/\n")
@@ -78,9 +78,22 @@ class PreToolUseFiles(HookCase):
         self.allowed(self.pre("Write", file_path=str(cap), content="{}"))
 
     def test_blocked_edit_of_a_frozen_cut(self):
-        cut = self.root / "applications/co/1-role/v1/CV.md"
+        cut = self.root / f"clients/{CLIENT}/applications/co/1-role/v1/CV.md"
         cut.write_text("cv")
         self.blocked(self.pre("Edit", file_path=str(cut), old_string="cv", new_string="x"), "frozen-cut")
+
+    def test_allowed_new_file_in_an_application_folder(self):
+        f = self.root / f"clients/{CLIENT}/applications/co/1-role/letter.md"
+        self.allowed(self.pre("Write", file_path=str(f), content="hi"))
+
+    def test_blocked_private_data_through_notebook_edit(self):
+        p = self.pre("NotebookEdit", notebook_path=str(self.root / "docs/n.ipynb"),
+                     new_source=f"print('{CLIENT}')")
+        self.blocked(p, "private-data-in-public-path")
+
+    def test_allowed_clean_notebook_edit(self):
+        self.allowed(self.pre("NotebookEdit", notebook_path=str(self.root / "docs/n.ipynb"),
+                              new_source="print(1)"))
 
     def test_blocked_private_data_in_a_tracked_path(self):
         # A fresh session writing a client's name into a committed file is stopped.
@@ -136,7 +149,8 @@ class PreToolUseGit(HookCase):
         for cmd in ("git push --force origin feat", "git push -f", "git push origin main",
                     "git push origin HEAD:refs/heads/master", "git reset --hard HEAD~1",
                     "git clean -fd", "git branch -D old", "git checkout .", "git restore .",
-                    "git -C /x reset --hard", "echo hi && git push --force-with-lease"):
+                    "git -C /x reset --hard", "git push origin +feat", "git push origin +HEAD:refs/heads/main",
+                    "git push origin +main", "echo hi && git push --force-with-lease"):
             with self.subTest(cmd=cmd):
                 self.blocked(self.bash(cmd), "dangerous-git")
 
@@ -181,6 +195,17 @@ class PostToolUse(HookCase):
         f.write_text("x")
         p = self.post(f)
         self.assertEqual((p.returncode, p.stdout), (0, ""))
+
+
+class PostToolUseMissingDeps(HookCase):
+    def test_import_error_in_generate_fails_open(self):
+        (self.root / "generate.py").write_text("import module_that_does_not_exist_xyz\n")
+        (self.root / f"clients/{CLIENT}/profile.yml").write_text("name: x\n")
+        v = self.root / f"clients/{CLIENT}/variants/backend.yml"
+        v.write_text("headline: x\n")
+        p = self.fire("post_tool_use.py", "Write", file_path=str(v), content="x")
+        self.assertEqual((p.returncode, p.stdout), (0, ""))
+        self.assertIn("could not import", p.stderr)
 
 
 @unittest.skipUnless(shutil.which("python3") and subprocess.run(

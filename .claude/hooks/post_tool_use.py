@@ -12,6 +12,7 @@ means: apply the safe auto-fixes and surface the rest. A missing tool fails open
 """
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -82,11 +83,16 @@ def handle_client_yaml(path, hit):
     env = dict(os.environ)
     if root != hooklib.ROOT:
         env["CAREER_KIT_HOME"] = str(root)
-    proc = run([sys.executable, str(hooklib.ROOT / "generate.py"), variant, "-c", client,
-                "-o", os.devnull], hooklib.ROOT, env)
+    launcher = ["uv", "run"] if shutil.which("uv") else [sys.executable]
+    proc = run(launcher + [str(hooklib.ROOT / "generate.py"), variant, "-c", client,
+                           "-o", os.devnull], hooklib.ROOT, env)
     if proc is None:
         return 0
     out = (proc.stdout + proc.stderr).strip()
+    if proc.returncode != 0 and re.search(r"\b(ModuleNotFoundError|ImportError)\b", out):
+        hooklib.log("PostToolUse", path.name, "warn:tool-missing:generate-deps")
+        print(f"harness warning: generate.py could not import its dependencies; skipped check of {path.name}", file=sys.stderr)
+        return 0
     if proc.returncode == 0:
         hooklib.log("PostToolUse", path.name, "merge-clean")
     else:
@@ -96,7 +102,7 @@ def handle_client_yaml(path, hit):
 
 def main():
     event = hooklib.read_event()
-    if event.get("tool_name") not in ("Edit", "Write", "MultiEdit"):
+    if event.get("tool_name") not in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         return 0
     path = hooklib.target_path(event)
     if path is None or not path.is_file():

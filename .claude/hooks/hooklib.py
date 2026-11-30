@@ -26,8 +26,9 @@ def read_event():
 
 
 def target_path(event):
-    """Resolved absolute Path the Edit/Write touched, or None."""
-    raw = (event.get("tool_input") or {}).get("file_path")
+    """Resolved absolute Path the Edit/Write/NotebookEdit touched, or None."""
+    ti = event.get("tool_input") or {}
+    raw = ti.get("file_path") or ti.get("notebook_path")
     if not isinstance(raw, str) or not raw:
         return None
     base = Path(event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ROOT)
@@ -36,9 +37,9 @@ def target_path(event):
 
 
 def new_text(event):
-    """All text the call would write: Write content, Edit new_string, MultiEdit edits."""
+    """All text the call would write: Write content, Edit new_string, MultiEdit edits, NotebookEdit new_source."""
     ti = event.get("tool_input") or {}
-    parts = [ti.get("content"), ti.get("new_string")]
+    parts = [ti.get("content"), ti.get("new_string"), ti.get("new_source")]
     parts += [e.get("new_string") for e in ti.get("edits") or [] if isinstance(e, dict)]
     return "\n".join(p for p in parts if isinstance(p, str))
 

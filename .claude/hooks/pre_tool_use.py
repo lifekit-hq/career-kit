@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse: refuse writes that leak or damage private data, and destructive git.
 
-Edit|Write|MultiEdit (exit 2, one-line reason on stderr):
+Edit|Write|MultiEdit|NotebookEdit (exit 2, one-line reason on stderr):
   - PRIVATE.md                       the privacy contract is not ours to edit
   - .gitignore losing /clients|/build the rules that keep the private tree out of git
   - build/**                         generated; edit the YAML and regenerate
@@ -12,6 +12,11 @@ Edit|Write|MultiEdit (exit 2, one-line reason on stderr):
 Bash: destructive git (force push, push to main/master, reset --hard, clean -f,
 branch -D, checkout/restore of the whole tree).
 Writing under clients/ (profiles, variants, docs) is the tool's job and stays allowed.
+
+Known limitation: the hooks guard tool-level edits only (Edit, Write, MultiEdit,
+NotebookEdit). A write made through a shell command (redirection, sed -i, rm) is not
+parsed; it is covered by the .githooks pre-commit and the CI privacy test
+(tools/career-cli/test_privacy.py).
 """
 import re
 import shlex
@@ -43,6 +48,8 @@ def check_file(event):
             lost = (line not in after) if full_write else (line in before and line not in after)
             if lost:
                 return block("gitignore-private-rules", rel, f"the {line} rule keeps the private tree out of git; it stays.")
+    if path.exists() and re.search(r"/applications/[^/]+/[^/]+/v\d+/", path.as_posix()):
+        return block("frozen-cut", path.name, "a frozen cut is immutable; run career cv version for a new one.")
     if hooklib.private_zone(path):
         if "build" in parts and any(path.is_relative_to(r / "build") for r in hooklib.data_roots()):
             return block("generated-output", path.name, "build/ is generated; edit the YAML source and run bin/cv build.")
@@ -50,8 +57,6 @@ def check_file(event):
             return block("append-only-captures", path.name, "captures are append-only evidence; take a new snapshot instead.")
         hooklib.log("PreToolUse", path.name, "allow:private-zone")
         return 0
-    if path.exists() and re.search(r"/applications/[^/]+/[^/]+/v\d+/", path.as_posix()):
-        return block("frozen-cut", path.name, "a frozen cut is immutable; run career cv version for a new one.")
     if rel is not None:
         hit = hooklib.identity_hit(hooklib.new_text(event) + "\n" + rel)
         if hit:
@@ -72,7 +77,10 @@ def git_violation(argv):
     if sub == "push":
         if any(f in ("-f", "--force", "--force-with-lease", "--force-if-includes") or f.startswith("--force") for f in flags):
             return "force push"
-        if any(a.split(":")[-1].removeprefix("refs/heads/") in ("main", "master") for a in args if not a.startswith("-")):
+        refspecs = [a for a in args if not a.startswith("-")]
+        if any(a.startswith("+") for a in refspecs):
+            return "force push"
+        if any(a.split(":")[-1].removeprefix("refs/heads/") in ("main", "master") for a in refspecs):
             return "push to main/master"
     if sub == "reset" and "--hard" in flags:
         return "reset --hard"
@@ -104,7 +112,7 @@ def check_bash(event):
 def main():
     event = hooklib.read_event()
     tool = event.get("tool_name")
-    if tool in ("Edit", "Write", "MultiEdit"):
+    if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         return check_file(event)
     if tool == "Bash":
         return check_bash(event)

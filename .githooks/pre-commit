@@ -21,3 +21,6 @@ python3 -m unittest test_generate
 for d in tools/*/; do
   python3 -m unittest discover -s "$d"
 done
+
+# Instruction file stays a pointer: under 100 lines, every link resolves.
+python3 tools/harness/check_instruction_file.py

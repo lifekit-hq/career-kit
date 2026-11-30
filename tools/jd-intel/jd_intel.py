@@ -182,7 +182,7 @@ def aggregate(jobs: list[dict], cv_text: str | None = None) -> dict:
     for job in jobs:
         toks = requirement_tokens(job)
         uni_df.update(set(toks))
-        bi_total.update(f"{a} {b}" for a, b in zip(toks, toks[1:]))
+        bi_total.update(f"{a} {b}" for a, b in zip(toks, toks[1:], strict=False))
     terms = [{"term": t, "jobs": df} for t, df in uni_df.items()]
     terms += [{"term": t, "jobs": None, "count": c}
               for t, c in bi_total.items() if c >= 2]

@@ -16,10 +16,21 @@ else
   exit 1
 fi
 
+# Strict typing on the modules listed in .mypy.ini.
+if command -v mypy >/dev/null 2>&1; then
+  mypy
+elif command -v uvx >/dev/null 2>&1; then
+  uvx --with types-PyYAML --with pyyaml mypy
+else
+  echo "pre-commit: mypy not found (install uv, or mypy) - refusing to commit untyped" >&2
+  exit 1
+fi
+
 # The CV engine suite + every tools/<dir> suite (discovered, not enumerated).
-python3 -m unittest test_generate
+# -W error: any warning raised by a suite fails the commit.
+python3 -W error -m unittest test_generate
 for d in tools/*/; do
-  python3 -m unittest discover -s "$d"
+  python3 -W error -m unittest discover -s "$d"
 done
 
 # Instruction file stays a pointer: under 100 lines, every link resolves.

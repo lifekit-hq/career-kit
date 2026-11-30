@@ -111,16 +111,16 @@ def fetch_json(url: str):
     except urllib.error.HTTPError as e:
         if e.code == 404:
             raise Failure(f"not found: {url} - the board no longer lists this "
-                          "posting (closed, or the id is wrong)")
-        raise Failure(f"{url}: HTTP {e.code}")
+                          "posting (closed, or the id is wrong)") from e
+        raise Failure(f"{url}: HTTP {e.code}") from e
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise Failure(f"could not reach {url}: {getattr(e, 'reason', e)}")
+        raise Failure(f"could not reach {url}: {getattr(e, 'reason', e)}") from e
     if len(body) > MAX_BYTES:
         raise Failure(f"{url}: response is larger than {MAX_BYTES} bytes")
     try:
         return json.loads(body)
     except json.JSONDecodeError:
-        raise Failure(f"{url}: the API did not answer with JSON")
+        raise Failure(f"{url}: the API did not answer with JSON") from None
 
 
 def parse_url(url: str):

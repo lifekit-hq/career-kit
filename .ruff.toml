@@ -1,5 +1,9 @@
-# Correctness gate, not a style one: pyflakes (F) + syntax errors (E9).
-# CI and .githooks/pre-commit both run plain `ruff check .` against this.
-# Widening the set is a deliberate choice (it currently fails on E7xx style
-# rules across tools/) — never widen and soft-fail.
-lint.select = ["F", "E9"]
+# Correctness gate, not a style one. CI and .githooks/pre-commit both run plain
+# `ruff check .` against this.
+#   F    pyflakes (unused names, undefined names)
+#   E9   syntax errors
+#   B    bugbear: real-bug patterns (lost exception chains, zip length drift)
+#   PLE  pylint errors (invalid characters, bad returns)
+# E7 (E741 ambiguous names, E702 semicolons) stays off: style, ~45 hits across
+# tools/. Widening is a deliberate choice - never widen and soft-fail.
+lint.select = ["F", "E9", "B", "PLE"]

@@ -31,10 +31,13 @@ Green locally before a PR; CI runs the same four and none soft-fails.
 
 ```bash
 ruff check .
-python3 -m unittest test_generate
-for d in tools/*/; do python3 -m unittest discover -s "$d"; done
+mypy                                                                        # --strict on the modules in .mypy.ini
+python3 -W error -m unittest test_generate                                  # any warning fails
+for d in tools/*/; do python3 -W error -m unittest discover -s "$d"; done
 python3 tools/harness/check_instruction_file.py   # this file: under 100 lines, every pointer resolves
 ```
+
+CI adds a render gate over `examples/profile.example.yml` (`tools/harness/validate_render.py`; needs network, so not in the local hook).
 
 Install the local wall once per clone: `git config core.hooksPath .githooks`.
 

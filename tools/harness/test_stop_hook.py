@@ -124,6 +124,17 @@ class StopHook(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(self.last_decision(), "allow:nothing-testable-changed")
 
+    def test_allowed_when_a_deleted_tool_leaves_only_an_ignored_pycache(self):
+        (self.root / ".gitignore").write_text("__pycache__/\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "ignore caches")
+        self.git("rm", "-rq", "tools/demo")
+        (self.root / "tools" / "demo" / "__pycache__").mkdir(parents=True)
+        (self.root / "tools" / "demo" / "__pycache__" / "x.pyc").write_bytes(b"")
+        p = self.stop()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.last_decision(), "allow:green")
+
     def test_allowed_when_nothing_changed(self):
         p = self.stop()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)

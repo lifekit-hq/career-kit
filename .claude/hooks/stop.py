@@ -28,6 +28,7 @@ import sys
 import hooklib
 
 TAIL = 4000
+NO_TESTS_RAN = 5  # unittest's exit status for "collected zero tests"
 
 
 def suites_for(changed, exists=lambda path: True):
@@ -83,12 +84,19 @@ def changed_files():
 
 
 def run_suite(label, argv, timeout):
-    """(ok, output); ok is None when the suite could not run to a verdict (fail open)."""
+    """(ok, output); ok is None when the suite could not run to a verdict (fail open).
+
+    unittest exits 5 when it collected no tests (a deleted tool leaves only an ignored __pycache__): nothing
+    ran, so there is no verdict, and that is not red.
+    """
     try:
         proc = subprocess.run([sys.executable, *argv], cwd=hooklib.ROOT, capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return None, str(exc)
-    return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
+    out = (proc.stdout + proc.stderr).strip()
+    if proc.returncode == NO_TESTS_RAN:
+        return None, out
+    return proc.returncode == 0, out
 
 
 def main():

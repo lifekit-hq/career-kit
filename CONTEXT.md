@@ -93,6 +93,6 @@ A recorded follow-up against a posting (`apply set --chased`), which restarts th
 ## Flagged ambiguities
 - "snapshot" vs "capture": `docs/CONTRACT.md` ("Data layout") calls the dated directory a snapshot, while the directory is `captures/` and the verb `linkedin capture`.
 - "version" vs "cut": `cv version` and `VERSIONS.md` say version, while `docs/CONTRACT.md` ("version" entry) calls the frozen artifact a cut.
-- "Truth/profile" vs "scaffold": `README.md` and `docs/ENGINE.md` call the layer Truth, while `README.md` ("Why" and the file tree) also uses scaffold for the same profile; `docs/COMMANDS.md` uses scaffold only for the letter pack's outline, a different thing.
-- "Client" vs "person"/"user": `CLAUDE.md` and `docs/ENGINE.md` treat each person as a client, while the tailor-cv skill speaks of "the vault-backed client" and "every client" as if they were different kinds of client.
+- "Truth/profile" vs "scaffold": `README.md` and `.claude/rules/cv-engine.md` call the layer Truth, while `README.md` ("Why" and the file tree) also uses scaffold for the same profile; `docs/COMMANDS.md` uses scaffold only for the letter pack's outline, a different thing.
+- "Client" vs "person"/"user": `CLAUDE.md` and `.claude/rules/data-layer.md` treat each person as a client, while the tailor-cv skill speaks of "the vault-backed client" and "every client" as if they were different kinds of client.
 

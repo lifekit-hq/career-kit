@@ -44,6 +44,11 @@ jobs:
       - name: Instruction file is a pointer
         run: python3 tools/harness/check_instruction_file.py
 
+      # Harness gate (#66 ex.2): rules stay path-scoped, justified, and never
+      # restate prose a check already enforces.
+      - name: Rules are scoped and non-redundant
+        run: python3 tools/harness/check_rules.py
+
       # Discovered, not enumerated: a new tools/<dir> cannot silently escape
       # the gate by not being added to a list here.
       - name: Tool suites

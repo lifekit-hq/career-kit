@@ -7,7 +7,7 @@ This file is a pointer. Open the doc when its branch applies.
 ## Where things live
 
 - Verb reference, flags, exit behaviour: [docs/COMMANDS.md](docs/COMMANDS.md). Every verb honors [docs/CONTRACT.md](docs/CONTRACT.md); changing a verb's envelope or exit codes starts there.
-- CV engine (the Truth / Framing / Look layers, `generate.py` merge rules, how to add a section): [docs/ENGINE.md](docs/ENGINE.md). Open it before editing `generate.py`, a variant, or `data/design.yaml`.
+- Rules that depend on the file you touch (CV engine, data layer, tools) load by path from `.claude/rules/`; nothing to open by hand.
 - Branch, commit, PR and issue conventions, and why `PRIVATE.md` sits at the root: [docs/ENGINE.md](docs/ENGINE.md#conventions-ecosystem-standard).
 - Destination, milestones, backlog: [docs/PLAN.md](docs/PLAN.md); open work is GitHub issues.
 - Tailoring a CV to a posting: the `/tailor-cv` skill (`.claude/skills/tailor-cv/SKILL.md`). It reads the honest-framing constraints in `~/memory/domains/career.md` before drafting a variant.
@@ -15,15 +15,7 @@ This file is a pointer. Open the doc when its branch applies.
 
 ## Private data
 
-The tool is publishable; the content is not. `PRIVATE.md` is the contract.
-
-- `clients/` (profiles, variants, captures, docs) and `build/` are gitignored. A real client name, email, phone or LinkedIn id belongs in `clients/` and nowhere else, this file included; the repo is public.
-- `examples/profile.example.yml` is the committed schema, written with fabricated data. A schema change updates it in the same diff.
-- Facts go in `clients/<client>/profile.yml`; per-role prose goes in that client's variants.
-
-## Edit data, regenerate output
-
-`build/**/*.rendercv.yaml` and `build/**/*.typ` are generated: change the YAML source and run `bin/cv build`. `generate.py` fails the build on the known text hazards (a spaced hyphen inside a bullet, an unquoted `": "`, a non-ASCII lookalike) and names the bullet; the rules behind each failure are in the Editing rules section of [docs/ENGINE.md](docs/ENGINE.md#editing-rules-important).
+The repo is public: a real client name, email, phone or LinkedIn id belongs under `clients/` (gitignored, with `build/`) and nowhere else, this file included. `PRIVATE.md` is the contract.
 
 ## Gates
 

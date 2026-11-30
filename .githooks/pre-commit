@@ -24,3 +24,4 @@ done
 
 # Instruction file stays a pointer: under 100 lines, every link resolves.
 python3 tools/harness/check_instruction_file.py
+python3 tools/harness/check_rules.py

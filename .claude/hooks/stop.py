@@ -14,10 +14,10 @@ testable changed -> exit 0.
   .claude/rules/**, docs/*.md                      tools/harness/check_rules.py
 
 The same commands CI and .githooks/pre-commit run, narrowed to the diff. Fails
-open (logged, warned on stderr) when git or a suite cannot start or runs past
-the timeout: a broken harness is not a red test. A session that was already
-kept open once by this hook (`stop_hook_active`) is let go, so a failure the
-model cannot fix cannot loop forever.
+open (logged, warned on stderr) when git or a suite cannot start, runs past
+the timeout or collects no tests: a broken harness is not a red test. A
+session that was already kept open once by this hook (`stop_hook_active`) is
+let go, so a failure the model cannot fix cannot loop forever.
 
 Test overrides: CK_HOOK_ROOT, CK_HOOK_LOG (see hooklib), CK_STOP_TIMEOUT (seconds per suite).
 """

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# devclaw verify: runs what .github/workflows/ci.yml runs, in the same order
+# (lint, tests, render), stopping at the first red step.
+# Network: only the installs CI itself does (pip packages, uv's RenderCV deps).
+# Writes: only inside the working tree, under .devclaw/.work (gitignored).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+WORK="$ROOT/.devclaw/.work"
+rm -rf "$WORK"
+mkdir -p "$WORK"
+
+# Keep every tool cache and install inside the tree.
+export UV_CACHE_DIR="$WORK/uv-cache"
+export UV_PYTHON_INSTALL_DIR="$WORK/uv-python"
+export UV_TOOL_DIR="$WORK/uv-tools"
+export PIP_CACHE_DIR="$WORK/pip-cache"
+export MYPY_CACHE_DIR="$WORK/mypy-cache"
+export RUFF_CACHE_DIR="$WORK/ruff-cache"
+export PYTHONPYCACHEPREFIX="$WORK/pycache"
+
+step() { printf '\n==> %s\n' "$*"; }
+
+# CI's install steps (pip install ruff / mypy types-PyYAML pyyaml / uv),
+# into a venv inside the tree instead of the runner's global site-packages.
+step "install: ruff mypy types-PyYAML pyyaml uv (venv in .devclaw/.work)"
+python3 -m venv "$WORK/venv"
+"$WORK/venv/bin/pip" install --disable-pip-version-check --quiet ruff mypy types-PyYAML pyyaml uv
+export PATH="$WORK/venv/bin:$PATH"
+
+# --- job: lint ---
+step "lint: ruff check ."
+ruff check .
+step "lint: mypy --strict"
+mypy
+
+# --- job: tests ---
+step "tests: CV engine"
+python3 -W error -m unittest test_generate
+step "tests: instruction file is a pointer"
+python3 tools/harness/check_instruction_file.py
+step "tests: rules are scoped and non-redundant"
+python3 tools/harness/check_rules.py
+step "tests: tool suites"
+for d in tools/*/; do
+  echo "--- $d"
+  python3 -W error -m unittest discover -s "$d"
+done
+
+# --- job: render ---
+# CI stages the example as clients/_example; here the throwaway data root is
+# $CAREER_KIT_HOME under .devclaw/.work so a real clients/ is never touched.
+step "render: stage the example as a throwaway client"
+export CAREER_KIT_HOME="$WORK/home"
+mkdir -p "$CAREER_KIT_HOME/clients/_example"
+cp examples/profile.example.yml "$CAREER_KIT_HOME/clients/_example/profile.yml"
+
+step "render: career cv build -c _example --json"
+./bin/career cv build -c _example --json > "$WORK/build.json" 2> "$WORK/build.err"
+cat "$WORK/build.json" "$WORK/build.err"
+
+step "render: output is valid"
+python3 tools/harness/validate_render.py "$WORK/build.json" --stderr "$WORK/build.err"
+
+step "render: the PDF and the ATS Markdown exist"
+python3 -c "import json,os,sys; p=json.load(open(sys.argv[1]))['data']['pdf']; sys.exit(0 if os.path.getsize(p)>0 else 'empty pdf')" "$WORK/build.json"
+ls "$CAREER_KIT_HOME"/build/_example/baseline/*_CV.md
+
+step "render: ATS text is reachable through the envelope"
+./bin/career cv ats -c _example --json > "$WORK/ats.json"
+python3 -c "import json,sys; d=json.load(open(sys.argv[1]))['data']['markdown']; assert 'Ada Lovelace' in d, d[:200]" "$WORK/ats.json"
+
+printf '\nverify: all CI steps green\n'

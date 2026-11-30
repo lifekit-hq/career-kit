@@ -27,12 +27,13 @@ The tool is publishable; the content is not. `PRIVATE.md` is the contract.
 
 ## Gates
 
-Green locally before a PR; CI runs the same three and none soft-fails.
+Green locally before a PR; CI runs the same four and none soft-fails.
 
 ```bash
 ruff check .
 python3 -m unittest test_generate
 for d in tools/*/; do python3 -m unittest discover -s "$d"; done
+python3 tools/harness/check_instruction_file.py   # this file: under 100 lines, every pointer resolves
 ```
 
 Install the local wall once per clone: `git config core.hooksPath .githooks`.

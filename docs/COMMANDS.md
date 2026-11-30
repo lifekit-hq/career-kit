@@ -1,11 +1,8 @@
 # Commands
 
-The verb reference for `bin/career`, moved out of `CLAUDE.md` so the instruction file stays a pointer. Destination and milestones: `docs/PLAN.md`; the contract every verb honors: `docs/CONTRACT.md`.
+The verb reference for `bin/career`, moved out of `CLAUDE.md` so the instruction file stays a pointer. Destination, milestones and backlog: `docs/PLAN.md`.
 
-`bin/career` is the executor CLI — one precise chunk of career work per verb,
-honoring the contract in `docs/CONTRACT.md` (JSON envelope via `--json`, exit
-codes, per-client resolution). Destination/milestones: `docs/PLAN.md`; backlog:
-GitHub issues.
+`bin/career` is the executor CLI — one precise chunk of career work per verb (JSON envelope via `--json`, exit codes, per-client resolution: `docs/CONTRACT.md`).
 
 ```bash
 bin/career cv build|ats|match [...] [-c client] [--json]  # CV lane (delegates to bin/cv)

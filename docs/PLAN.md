@@ -14,7 +14,7 @@ the LinkedIn and CV lanes fulfilled.)
 
 The backlog lives in GitHub issues (labels `P1` = firmed and sized, `P2` =
 named, unsized). The contract every command honors is `docs/CONTRACT.md`.
-Architecture and editing rules are in `CLAUDE.md`.
+Architecture and editing rules are in `docs/ENGINE.md`; `CLAUDE.md` is the pointer to them.
 
 ## Milestones
 

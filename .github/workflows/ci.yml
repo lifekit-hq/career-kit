@@ -39,6 +39,11 @@ jobs:
       - name: CV engine
         run: python3 -m unittest test_generate
 
+      # Harness gate (#66 ex.1): the instruction file stays under 100 lines and
+      # every pointer in it resolves. Blocked cases live in tools/harness tests.
+      - name: Instruction file is a pointer
+        run: python3 tools/harness/check_instruction_file.py
+
       # Discovered, not enumerated: a new tools/<dir> cannot silently escape
       # the gate by not being added to a list here.
       - name: Tool suites

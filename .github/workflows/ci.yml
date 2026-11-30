@@ -19,8 +19,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --disable-pip-version-check ruff
-      # Rule set lives in .ruff.toml (F + E9 — pyflakes + syntax errors, not
-      # style). Zero findings or the gate fails; no soft-fail.
+      # Rule set lives in .ruff.toml (correctness rules, not style). Zero
+      # findings or the gate fails; no soft-fail.
       - run: ruff check .
 
       # Strict typing on the modules listed in .mypy.ini (a ratchet: a module

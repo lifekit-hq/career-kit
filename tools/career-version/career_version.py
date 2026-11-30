@@ -56,7 +56,7 @@ def read_job(snap: Path) -> dict:
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        raise Failure(f"{p}: unreadable job.json ({e})")
+        raise Failure(f"{p}: unreadable job.json ({e})") from e
 
 
 def application_dir(client_dir: Path, job: dict, explicit) -> Path:

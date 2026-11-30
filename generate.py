@@ -27,7 +27,9 @@ import copy
 import os
 import re
 import unicodedata
+from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -74,13 +76,13 @@ def default_client() -> str:
 FORBIDDEN_FILE = "forbidden_claims.yml"
 
 
-def _phrase_key(text) -> str:
+def _phrase_key(text: str) -> str:
     """Case, punctuation and runs of spaces carry no claim: "Least-privilege"
     and "least privilege" are the same words."""
     return " ".join(re.sub(r"[^a-z0-9+#]+", " ", str(text).lower()).split())
 
 
-def load_forbidden(cdir: Path) -> list:
+def load_forbidden(cdir: Path) -> list[Any]:
     """The client's list of claims the CV must never make, from
     clients/<client>/forbidden_claims.yml (absent = no list). Either a bare YAML
     list or a `forbidden:` list; each entry a phrase, or {phrase, reason}.
@@ -115,7 +117,7 @@ def load_forbidden(cdir: Path) -> list:
     return out
 
 
-def _strings(node, path="cv"):
+def _strings(node: Any, path: str = "cv") -> Iterator[tuple[str, str]]:
     """Yield (path, text) for every string value under node."""
     if isinstance(node, dict):
         for k, v in node.items():
@@ -127,7 +129,7 @@ def _strings(node, path="cv"):
         yield path, node
 
 
-def _check_forbidden(cv: dict, forbidden: list) -> None:
+def _check_forbidden(cv: dict[str, Any], forbidden: Sequence[Any]) -> None:
     """Fail the build when any rendered text contains a forbidden phrase. The
     match is on the words, not the spelling, and deliberately inside longer
     words too ("audit" would catch "audited"): a gate that misses a variant of
@@ -156,7 +158,7 @@ VARIANT_KEYS = ("name", "headline", "location", "summary", "contacts", "skills",
 EXPERIENCE_FIELDS = ("key", "title", "company", "start", "end", "location", "bullets")
 
 
-def merge(profile: dict, variant: dict) -> dict:
+def merge(profile: dict[str, Any], variant: dict[str, Any]) -> dict[str, Any]:
     """Overlay a variant onto the profile.
 
     - Scalars/lists (headline, summary, skills, projects, education, languages,
@@ -185,7 +187,7 @@ def merge(profile: dict, variant: dict) -> dict:
     return cfg
 
 
-def _contacts(cfg) -> dict:
+def _contacts(cfg: dict[str, Any]) -> dict[str, Any]:
     """Map our contacts list -> RenderCV email/phone/social_networks.
 
     A link contact whose `label` differs from its bare href becomes a
@@ -221,11 +223,11 @@ def _contacts(cfg) -> dict:
 
 
 # Section builders: our schema -> RenderCV entry lists. Keyed by section name.
-def _sec_profile(cfg):
+def _sec_profile(cfg: dict[str, Any]) -> Any:
     return "Profile", [cfg["summary"]]
 
 
-def _sec_experience(cfg):
+def _sec_experience(cfg: dict[str, Any]) -> Any:
     return "Experience", [
         {"position": j["title"], "company": j["company"],
          "date": f'{j["start"]} – {j["end"]}', "location": j["location"],
@@ -234,7 +236,7 @@ def _sec_experience(cfg):
     ]
 
 
-def _sec_projects(cfg):
+def _sec_projects(cfg: dict[str, Any]) -> Any:
     entries = []
     for p in cfg.get("projects", []):
         name = f'[**{p["name"]}**]({p["url"]})'
@@ -244,13 +246,13 @@ def _sec_projects(cfg):
     return "Projects", entries
 
 
-def _sec_skills(cfg):
+def _sec_skills(cfg: dict[str, Any]) -> Any:
     return cfg.get("skills_title", "Technical Skills"), [
         {"label": g["group"], "details": g["items"]} for g in cfg.get("skills", [])
     ]
 
 
-def _sec_education(cfg):
+def _sec_education(cfg: dict[str, Any]) -> Any:
     entries = []
     for e in cfg.get("education", []):
         entry = {"institution": e["school"], "area": e["area"],
@@ -263,7 +265,7 @@ def _sec_education(cfg):
     return "Education", entries
 
 
-def _sec_languages(cfg):
+def _sec_languages(cfg: dict[str, Any]) -> Any:
     return "Languages", [
         {"label": l["name"], "details": l["level"]} for l in cfg.get("languages", [])
     ]
@@ -310,7 +312,7 @@ CONFUSABLES.update({cp: chr(cp - 0xFEE0)    # fullwidth Latin
 _FOLD = {**{cp: None for cp in STRIP_CODEPOINTS}, **SPACE_HOMOGLYPHS}
 
 
-def _fold_unicode(node):
+def _fold_unicode(node: Any) -> Any:
     """Delete invisible controls and fold exotic spaces to U+0020, recursively."""
     if isinstance(node, str):
         return node.translate(_FOLD)
@@ -321,7 +323,7 @@ def _fold_unicode(node):
     return node
 
 
-def _confusables(node, path="cv"):
+def _confusables(node: Any, path: str = "cv") -> Iterator[tuple[str, str, list[str]]]:
     """Yield (path, text, offending chars) for every string holding a lookalike."""
     if isinstance(node, dict):
         for k, v in node.items():
@@ -335,7 +337,7 @@ def _confusables(node, path="cv"):
             yield path, node, hits
 
 
-def _check_confusables(cv: dict) -> None:
+def _check_confusables(cv: dict[str, Any]) -> None:
     bad = list(_confusables(cv))
     if not bad:
         return
@@ -358,14 +360,14 @@ def _check_confusables(cv: dict) -> None:
 BULLET_SPLITTER = " - "
 
 
-def _bullet_text(h) -> str:
+def _bullet_text(h: Any) -> str:
     """How the offending bullet read in the YAML, so the message names it."""
     if isinstance(h, dict):
         return "; ".join(f"{k}: {v}" for k, v in h.items())
     return repr(h)
 
 
-def _check_bullet_types(sections: dict) -> None:
+def _check_bullet_types(sections: dict[str, Any]) -> None:
     # A plain scalar holding ": " is a one-key mapping to YAML, not a string.
     # Passed through, RenderCV dies with an opaque KeyError deep in its error
     # handler and the build prints nothing. Name the bullet instead.
@@ -384,7 +386,7 @@ def _check_bullet_types(sections: dict) -> None:
         "semicolon:\n" + listing)
 
 
-def _check_highlights(sections: dict) -> None:
+def _check_highlights(sections: dict[str, Any]) -> None:
     bad = [(title, h)
            for title, entries in sections.items()
            for entry in entries if isinstance(entry, dict)
@@ -407,7 +409,7 @@ def _check_highlights(sections: dict) -> None:
 _ICON_NETWORK = {"linkedin": "LinkedIn", "github": "GitHub"}
 
 
-def ats_connection_lines(doc: dict) -> list:
+def ats_connection_lines(doc: dict[str, Any]) -> list[str]:
     """Markdown bullets for the custom connections of a generated RenderCV doc,
     in the shape the template uses for social networks."""
     lines = []
@@ -417,7 +419,7 @@ def ats_connection_lines(doc: dict) -> list:
     return lines
 
 
-def patch_ats_markdown(md: str, doc: dict) -> str:
+def patch_ats_markdown(md: str, doc: dict[str, Any]) -> str:
     """Append the custom connections the template dropped to the header block.
 
     The header is the run of `- ` bullets under the `# <name>'s CV` title, ending
@@ -449,7 +451,8 @@ def patch_ats_file(rendercv_yaml: Path, md_path: Path) -> bool:
     return after != before
 
 
-def to_rendercv(cfg: dict, design: dict, forbidden: list = ()) -> dict:
+def to_rendercv(cfg: dict[str, Any], design: dict[str, Any],
+                forbidden: Sequence[Any] = ()) -> dict[str, Any]:
     cv = {"name": cfg["name"], "headline": cfg["headline"]}
     if cfg.get("location"):
         cv["location"] = cfg["location"]
@@ -470,7 +473,7 @@ def to_rendercv(cfg: dict, design: dict, forbidden: list = ()) -> dict:
     return {"cv": cv, "design": design, "locale": {"language": "english"}}
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(description="Generate a RenderCV input file from YAML.")
     ap.add_argument("variant", nargs="?", default="baseline")
     ap.add_argument("-c", "--client", default=None,

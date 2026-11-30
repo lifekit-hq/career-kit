@@ -110,7 +110,7 @@ class Facts(Base):
 class Hygiene(Base):
     def test_model_unicode_is_folded_out_of_the_pack(self):
         p = json.loads(self.profile.read_text())
-        p["summary"] = "Runs social​ channels."
+        p["summary"] = "Runs social\u200b channels."
         self.profile.write_text(json.dumps(p))
         self.assertEqual(self.build()["evidence"]["summary"], "Runs social channels.")
 

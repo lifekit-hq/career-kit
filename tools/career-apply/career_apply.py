@@ -170,7 +170,7 @@ def parse_date(s: str, field: str) -> str:
     try:
         return date.fromisoformat(s).isoformat()
     except ValueError:
-        raise Usage(f"--{field} must be an ISO date (YYYY-MM-DD), got {s!r}")
+        raise Usage(f"--{field} must be an ISO date (YYYY-MM-DD), got {s!r}") from None
 
 
 # A chase lives in `notes` as a dated marker rather than a separate field, so a

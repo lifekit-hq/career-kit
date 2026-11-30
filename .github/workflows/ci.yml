@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   lint:
-    name: lint (ruff, correctness rules)
+    name: lint (ruff correctness rules, mypy strict)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,13 @@ jobs:
       # Rule set lives in .ruff.toml (F + E9 — pyflakes + syntax errors, not
       # style). Zero findings or the gate fails; no soft-fail.
       - run: ruff check .
+
+      # Strict typing on the modules listed in .mypy.ini (a ratchet: a module
+      # joins the list once it passes, then cannot regress). No soft-fail.
+      - name: mypy --strict
+        run: |
+          pip install --disable-pip-version-check mypy types-PyYAML pyyaml
+          mypy
 
   tests:
     name: unit suites
@@ -36,8 +43,9 @@ jobs:
       # declares it inline (PEP 723) for `uv run`, which the render job uses.
       - run: pip install --disable-pip-version-check pyyaml
 
+      # -W error: a DeprecationWarning or ResourceWarning in any suite fails it.
       - name: CV engine
-        run: python3 -m unittest test_generate
+        run: python3 -W error -m unittest test_generate
 
       # Harness gate (#66 ex.1): the instruction file stays under 100 lines and
       # every pointer in it resolves. Blocked cases live in tools/harness tests.
@@ -51,7 +59,7 @@ jobs:
           set -euo pipefail
           for d in tools/*/; do
             echo "::group::$d"
-            python3 -m unittest discover -s "$d"
+            python3 -W error -m unittest discover -s "$d"
             echo "::endgroup::"
           done
 
@@ -88,8 +96,14 @@ jobs:
       - name: career cv build -c _example --json
         run: |
           set -euo pipefail
-          ./bin/career cv build -c _example --json > build.json
-          cat build.json
+          ./bin/career cv build -c _example --json > build.json 2> build.err
+          cat build.json build.err
+
+      # A CV that does not render is a build failure: envelope ok, a real
+      # non-empty PDF, exactly one page, the ATS Markdown carrying its
+      # headings, and no warning line from the build (warnings are errors).
+      - name: Render output is valid
+        run: python3 tools/harness/validate_render.py build.json --stderr build.err
 
       - name: Assert the PDF and the ATS Markdown exist
         run: |

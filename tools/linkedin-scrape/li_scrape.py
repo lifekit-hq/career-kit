@@ -292,7 +292,7 @@ def _connect():
     except Exception:
         print(f"Cannot reach Chrome at {CDP_ENDPOINT}. Start it and log into "
               "LinkedIn once (see header).", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None
     ctx = browser.contexts[0]
     page = next((pg for pg in ctx.pages if "linkedin.com" in pg.url), None) or ctx.new_page()
     page.set_viewport_size({"width": 1440, "height": 1000})

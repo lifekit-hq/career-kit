@@ -34,6 +34,7 @@ docs/CONTRACT.md               the contract every verb honors
 tools/<verb-family>/           one dir per tool, each with its own tests
 examples/profile.example.yml   the schema, with fabricated data
 .claude/skills/tailor-cv/      the /tailor-cv skill: draft, build, grounding review, credibility review, verdict, freeze
+.claude/hooks/                 PreToolUse/PostToolUse guards for private data and destructive git (.claude/rules/hooks.md)
 
 clients/<client>/              PRIVATE (gitignored) - one dir per person
   profile.yml                  the scaffold (facts, keyed experience)

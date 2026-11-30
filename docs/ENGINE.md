@@ -74,7 +74,7 @@ Per the lifekit [repo gold standard](https://github.com/lifekit-hq/.github/blob/
   publishes no artifact — it is a local tool, has no package, no CHANGELOG, and
   cuts no releases. Revisit if it ever ships one.
 - **No format check** (§6): the lint gate is deliberately correctness-only
-  (`.ruff.toml`, F + E9). Adopting `ruff format`/full style rules would rewrite
+  (`.ruff.toml`). Adopting `ruff format`/full style rules would rewrite
   most of `tools/`; do it as its own change if ever, never silently in CI.
 
 ## The tailor-cv skill

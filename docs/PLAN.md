@@ -15,6 +15,7 @@ the LinkedIn and CV lanes fulfilled.)
 The backlog lives in GitHub issues (labels `P1` = firmed and sized, `P2` =
 named, unsized). The contract every command honors is `docs/CONTRACT.md`.
 Architecture and editing rules load by path from `.claude/rules/`; `CLAUDE.md` is the pointer to them.
+The harness is measured by `docs/harness/scorecard.html` (refresh command on the page).
 
 ## Milestones
 

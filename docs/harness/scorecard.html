@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>career-kit harness scorecard</title>
+<style>
+  :root { --bg:#fff; --fg:#1b1f24; --muted:#5b6570; --line:#d8dde3; --accent:#0b5cad; --warn:#9a5b00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14181d; --fg:#e6e9ed; --muted:#9aa4af; --line:#2c333b; --accent:#6aa9ee; --warn:#e0a24a; } }
+  body { margin:0; padding:24px 16px 64px; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:880px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:32px 0 8px; }
+  p, li { color:var(--muted); } code, pre { font:13px ui-monospace, monospace; }
+  pre { background:transparent; border:1px solid var(--line); padding:10px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; } .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .stats { display:flex; flex-wrap:wrap; gap:12px; } .stat { border:1px solid var(--line); padding:8px 12px; min-width:110px; }
+  .stat b { display:block; font-size:20px; color:var(--fg); } .warn { color:var(--warn); }
+</style>
+</head>
+<body>
+<main>
+  <h1>career-kit harness scorecard</h1>
+  <p>Outer loop of #66 exercise 7. The numbers come from <code>tools/harness/attribution.py</code> (reused from finance-sentry#1472) over the local no-mistakes runs. The metric of record is recurrence per defect class and rounds per run, never the raw findings count. The owner classes are a mechanical first cut for a human to read, not a verdict, and which class becomes which mechanism stays with Denys.</p>
+
+  <h2>Window</h2>
+  <div class="stats" id="stats"></div>
+
+  <h2>Findings by owner</h2>
+  <table><thead><tr><th>Owner class</th><th class="num">Findings</th></tr></thead><tbody id="owners"></tbody></table>
+
+  <h2>Recurrence per defect class</h2>
+  <table><thead><tr><th>Class</th><th class="num">Findings</th><th class="num">Runs</th><th>Recurring</th></tr></thead><tbody id="classes"></tbody></table>
+
+  <h2>Review rounds per run</h2>
+  <table><thead><tr><th>Run</th><th>Branch</th><th class="num">Review rounds</th><th class="num">Fix rounds</th><th class="num">Findings</th></tr></thead><tbody id="runs"></tbody></table>
+
+  <h2>Hooks</h2>
+  <table><thead><tr><th>Hook</th><th class="num">Fires</th><th class="num">Blocks</th></tr></thead><tbody id="hooks"></tbody></table>
+
+  <h2>Mechanisms in force</h2>
+  <p>Each one exists for an incident and names the condition that retires it. A mechanism with no fire or block over a full window is a prune candidate; Denys decides.</p>
+  <table>
+    <thead><tr><th>Mechanism</th><th>Incident</th><th>Retire when</th></tr></thead>
+    <tbody>
+      <tr><td><code>check_instruction_file.py</code> (CI, pre-commit)</td><td>CLAUDE.md had grown to 160 lines of prose loaded every turn.</td><td>The file stays a pointer without a gate for a full window.</td></tr>
+      <tr><td><code>check_rules.py</code> (CI, pre-commit)</td><td>Unscoped rules loaded on every turn and restated prose a check already enforces.</td><td>Rules load only by path and no rule restates a check, for a full window.</td></tr>
+      <tr><td><code>ruff</code> (F, E9, B, PLE), <code>mypy --strict</code>, render validation, <code>-W error</code></td><td>Prose gates that a warning or a bad render could slip past.</td><td>The module list in <code>.mypy.ini</code> covers the repo and the rule set is widened deliberately.</td></tr>
+      <tr><td>PreToolUse / PostToolUse hooks (<code>.claude/hooks/</code>)</td><td>The repo is public; one committed client name is unrecoverable.</td><td>The data root lives outside the checkout for every client.</td></tr>
+      <tr><td>Stop hook (<code>stop.py</code>)</td><td>A session could end on a red suite covering its own diff.</td><td>Pre-commit and CI catch every red diff before the session ends.</td></tr>
+      <tr><td>Domain invariants (<code>tools/domain-invariants/</code>)</td><td>Waiting on Denys: facts that must not change between variants, fields every JD capture must carry.</td><td>n/a until authored.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Refresh</h2>
+  <p>After the first 10 sessions following install, and then each cycle (the page keeps one path):</p>
+  <pre>python3 tools/harness/attribution.py --window 10 --since-ts &lt;install epoch&gt; \
+  --hooks-log .claude/hooks.log.jsonl --embed-into docs/harness/scorecard.html</pre>
+  <p>Read-only over <code>~/.no-mistakes/state.sqlite</code> and the logs (never <code>test.log</code>); the only write is the embedded summary below. Per session, run the retro step by hand: what did the gates catch, which finding came back twice, which mechanism fired and which never did.</p>
+  <p class="warn" id="warnings"></p>
+</main>
+<script type="application/json" id="summary">
+{
+  "findings_by_owner": {
+    "decomposition": 2,
+    "disposition": 8,
+    "gate_error": 9,
+    "harness_load": 1
+  },
+  "findings_total": 20,
+  "hooks": {
+    "corrupt_lines": 0,
+    "per_hook": {
+      "PostToolUse": {
+        "blocks": 0,
+        "decisions": {
+          "fixed-clean": 1
+        },
+        "fires": 1
+      },
+      "PreToolUse": {
+        "blocks": 0,
+        "decisions": {
+          "allow": 1
+        },
+        "fires": 1
+      },
+      "Stop": {
+        "blocks": 0,
+        "decisions": {
+          "allow": 6
+        },
+        "fires": 6
+      },
+      "hooklib": {
+        "blocks": 0,
+        "decisions": {
+          "warn": 1
+        },
+        "fires": 1
+      }
+    },
+    "total_blocks": 0,
+    "total_fires": 9
+  },
+  "owner_by_class": {
+    "decomposition": {
+      "docs": 1,
+      "rule-violation": 1
+    },
+    "disposition": {
+      "correctness": 7,
+      "rule-violation": 1
+    },
+    "gate_error": {
+      "correctness": 5,
+      "rule-violation": 3,
+      "scope": 1
+    },
+    "harness_load": {
+      "rule-violation": 1
+    }
+  },
+  "pushes": 8,
+  "rebase_conflicts": 0,
+  "recurrence_by_class": {
+    "correctness": {
+      "findings": 12,
+      "recurring": true,
+      "runs": 5
+    },
+    "docs": {
+      "findings": 1,
+      "recurring": false,
+      "runs": 1
+    },
+    "missing-test": {
+      "findings": 0,
+      "recurring": false,
+      "runs": 0
+    },
+    "perf": {
+      "findings": 0,
+      "recurring": false,
+      "runs": 0
+    },
+    "rule-violation": {
+      "findings": 6,
+      "recurring": true,
+      "runs": 4
+    },
+    "scope": {
+      "findings": 1,
+      "recurring": false,
+      "runs": 1
+    },
+    "style": {
+      "findings": 0,
+      "recurring": false,
+      "runs": 0
+    }
+  },
+  "review_rounds": {
+    "max": 3,
+    "mean": 1.62,
+    "per_run": {
+      "01M8PAM8SWJVYR1CM6W4ATWBMY": 1,
+      "01M8PAWS7ZYY8KCWKSD2NF6ES6": 2,
+      "01M8PB9GRK477P4BGF0H3AGQ9P": 3,
+      "01M8PBXNDBXF3ZBB7899M4555N": 2,
+      "01M8PCDN4HRT8X5FR7A234E747": 0,
+      "01M8PCJQSZKMR8GTA6P3XPNCEA": 2,
+      "01M8PTEV5V0KSKNCG2MSHY2336": 2,
+      "01M8PV4JEX9D0RYNDCS9089CB4": 1
+    }
+  },
+  "runs": [
+    {
+      "branch": "fm/ck-66-harness",
+      "created_at": 1796045677,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M8PAM8SWJVYR1CM6W4ATWBMY",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ck-66-ex3-gates",
+      "created_at": 1796045956,
+      "findings": 2,
+      "fix_rounds": 0,
+      "pushes": 2,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8PAWS7ZYY8KCWKSD2NF6ES6",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ck-66-ex4-hooks",
+      "created_at": 1796046373,
+      "findings": 5,
+      "fix_rounds": 2,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 3,
+      "run": "01M8PB9GRK477P4BGF0H3AGQ9P",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ck-66-ex4-hooks",
+      "created_at": 1796047033,
+      "findings": 4,
+      "fix_rounds": 1,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8PBXNDBXF3ZBB7899M4555N",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ck-66-ex2-rules",
+      "created_at": 1796047557,
+      "findings": 0,
+      "fix_rounds": 0,
+      "pushes": 0,
+      "rebase_conflicts": 0,
+      "review_rounds": 0,
+      "run": "01M8PCDN4HRT8X5FR7A234E747",
+      "status": "failed"
+    },
+    {
+      "branch": "fm/ck-66-ex2-rules",
+      "created_at": 1796047724,
+      "findings": 2,
+      "fix_rounds": 1,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8PCJQSZKMR8GTA6P3XPNCEA",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ck-66-ex6-stop",
+      "created_at": 1796062276,
+      "findings": 4,
+      "fix_rounds": 1,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 2,
+      "run": "01M8PTEV5V0KSKNCG2MSHY2336",
+      "status": "completed"
+    },
+    {
+      "branch": "fm/ck-66-ex5-domain-tests",
+      "created_at": 1796062988,
+      "findings": 1,
+      "fix_rounds": 0,
+      "pushes": 1,
+      "rebase_conflicts": 0,
+      "review_rounds": 1,
+      "run": "01M8PV4JEX9D0RYNDCS9089CB4",
+      "status": "failed"
+    }
+  ],
+  "schema": 1,
+  "warnings": [],
+  "window": {
+    "first_run": "01M8PAM8SWJVYR1CM6W4ATWBMY",
+    "last_run": "01M8PV4JEX9D0RYNDCS9089CB4",
+    "requested": 20,
+    "runs": 8,
+    "since_ts": null
+  }
+}
+</script>
+<script>
+(function () {
+  var s = JSON.parse(document.getElementById('summary').textContent || '{}');
+  if (!s.window) { document.getElementById('stats').textContent = 'No summary embedded yet.'; return; }
+  function esc(v) { return String(v).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function rows(id, list) { document.getElementById(id).innerHTML = list.map(function (r) { return '<tr>' + r.join('') + '</tr>'; }).join(''); }
+  function td(v, num) { return '<td' + (num ? ' class="num"' : '') + '>' + esc(v) + '</td>'; }
+  var stat = [['Runs', s.window.runs], ['Findings', s.findings_total], ['Mean review rounds', s.review_rounds.mean],
+              ['Rebase conflicts', s.rebase_conflicts], ['Pushes', s.pushes], ['Hook fires', s.hooks.total_fires], ['Hook blocks', s.hooks.total_blocks]];
+  document.getElementById('stats').innerHTML = stat.map(function (x) { return '<div class="stat"><b>' + esc(x[1]) + '</b>' + esc(x[0]) + '</div>'; }).join('');
+  rows('owners', Object.keys(s.findings_by_owner).map(function (o) { return [td(o), td(s.findings_by_owner[o], 1)]; }));
+  rows('classes', Object.keys(s.recurrence_by_class).map(function (c) { var r = s.recurrence_by_class[c];
+    return [td(c), td(r.findings, 1), td(r.runs, 1), td(r.recurring ? 'yes' : 'no')]; }));
+  rows('runs', s.runs.map(function (r) { return [td(r.run.slice(-8)), td(r.branch), td(r.review_rounds, 1), td(r.fix_rounds, 1), td(r.findings, 1)]; }));
+  rows('hooks', Object.keys(s.hooks.per_hook).map(function (h) { var x = s.hooks.per_hook[h]; return [td(h), td(x.fires, 1), td(x.blocks, 1)]; }));
+  if (s.warnings.length) document.getElementById('warnings').textContent = s.warnings.length + ' warning(s) in the summary: ' + JSON.stringify(s.warnings.slice(0, 3));
+})();
+</script>
+</body>
+</html>

@@ -108,7 +108,8 @@ class PreToolUseFiles(HookCase):
 
     def test_blocked_real_looking_linkedin_id_in_a_tracked_path(self):
         p = self.pre("Write", file_path=str(self.root / "docs/x.md"),
-                     content="see linkedin.com/in/some-person-123456789\n")
+                     # Built at run time: a literal id would trip test_privacy's own grep.
+                     content="see linkedin.com/in/some-person-" + "1234" + "56789\n")
         self.blocked(p, "private-data-in-public-path")
 
     def test_blocked_client_name_in_the_path_itself(self):

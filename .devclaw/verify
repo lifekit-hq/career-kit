@@ -20,6 +20,7 @@ export PIP_CACHE_DIR="$WORK/pip-cache"
 export MYPY_CACHE_DIR="$WORK/mypy-cache"
 export RUFF_CACHE_DIR="$WORK/ruff-cache"
 export PYTHONPYCACHEPREFIX="$WORK/pycache"
+export XDG_CACHE_HOME="$WORK/xdg-cache"
 
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -58,8 +59,10 @@ mkdir -p "$CAREER_KIT_HOME/clients/_example"
 cp examples/profile.example.yml "$CAREER_KIT_HOME/clients/_example/profile.yml"
 
 step "render: career cv build -c _example --json"
-./bin/career cv build -c _example --json > "$WORK/build.json" 2> "$WORK/build.err"
+rc=0
+./bin/career cv build -c _example --json > "$WORK/build.json" 2> "$WORK/build.err" || rc=$?
 cat "$WORK/build.json" "$WORK/build.err"
+[ "$rc" -eq 0 ] || exit "$rc"
 
 step "render: output is valid"
 python3 tools/harness/validate_render.py "$WORK/build.json" --stderr "$WORK/build.err"
@@ -69,7 +72,7 @@ python3 -c "import json,os,sys; p=json.load(open(sys.argv[1]))['data']['pdf']; s
 ls "$CAREER_KIT_HOME"/build/_example/baseline/*_CV.md
 
 step "render: ATS text is reachable through the envelope"
-./bin/career cv ats -c _example --json > "$WORK/ats.json"
+./bin/career cv ats -c _example --json > "$WORK/ats.json" || { cat "$WORK/ats.json"; exit 1; }
 python3 -c "import json,sys; d=json.load(open(sys.argv[1]))['data']['markdown']; assert 'Ada Lovelace' in d, d[:200]" "$WORK/ats.json"
 
 printf '\nverify: all CI steps green\n'

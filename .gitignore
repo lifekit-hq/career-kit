@@ -17,3 +17,6 @@ __pycache__/
 # linkedin-scrape tool: scraped output + deps are not committed
 /tools/linkedin-scrape/out-*/
 
+
+# Claude Code hook decision log (one JSON line per fire; read by the outer loop)
+/.claude/hooks.log.jsonl

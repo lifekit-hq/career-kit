@@ -3,6 +3,8 @@ paths:
   - "generate.py"
   - "test_generate.py"
   - "data/design.yaml"
+  - "clients/*/variants/**"
+  - "clients/*/design.yaml"
   - "examples/profile.example.yml"
 ---
 

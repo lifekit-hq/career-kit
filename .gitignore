@@ -20,3 +20,6 @@ __pycache__/
 
 # Claude Code hook decision log (one JSON line per fire; read by the outer loop)
 /.claude/hooks.log.jsonl
+
+# devclaw verify scratch (caches, venv, render output)
+/.devclaw/.work/

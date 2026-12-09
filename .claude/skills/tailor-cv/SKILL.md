@@ -83,14 +83,17 @@ private: never name a client in a file that gets committed.
 6. **Consistency-check**: `bin/career cv lint <name> -c <client>` cross-checks the CV
    against the latest LinkedIn snapshot. Recruiters do this by hand; a mismatch in a
    role title or a date is the cheapest kind of credibility loss.
-7. **Adversarial review**: first list every repository the CV or letter links to
-   (each repo URL in the built ATS text and in the letter draft). Dispatch a
-   subagent with the built ATS text, the letter draft, the JD, the client's
-   `profile.yml` + vault constraints, and that repository list, told to attack the
-   draft, not admire it. For each repository it reads the README first, because
-   that is what an interviewer opens before the call, then checks every security
-   or architecture claim the CV or letter makes about that project against the
-   code and the README: an authorization model, a runtime mode, an isolation or
+7. **Adversarial review**: when a letter will be sent, draft it first (see "Cover
+   letter" below) so this review and step 8 read it; a letter drafted after the
+   verdict sends the cut back through steps 7 and 8 and a fresh
+   `bin/career cv verdict` before anyone sees it. Then list every repository the CV
+   or letter links to (each repo URL in the built ATS text and in the letter
+   draft). Dispatch a subagent with the built ATS text, the letter draft, the JD,
+   the client's `profile.yml` + vault constraints, and that repository list, told
+   to attack the draft, not admire it. For each repository it reads the README
+   first, because that is what an interviewer opens before the call, then checks
+   every security or architecture claim the CV or letter makes about that project
+   against the code and the README: an authorization model, a runtime mode, an isolation or
    encryption property, and any universal ("every sensitive operation", "all",
    "never") that one grep can disprove. Findings come back typed: **grounding** (a
    date, title, scope or number the ground truth does not support, or a claim a
@@ -124,9 +127,11 @@ private: never name a client in a file that gets committed.
    installed on the machine (`command -v codex gemini`), it takes one judge role,
    run non-interactively over the same inputs. A judge declared **blind** reads no
    steering files first (no `CLAUDE.md`, `AGENTS.md`, this skill, vault page or
-   drafting notes): start it in an empty scratch directory holding only its
-   inputs, with `HOME` (and `CODEX_HOME` or the runtime's config-home variable)
-   pointed at that directory, carrying over only the runtime's credentials, so no
+   drafting notes): start it in an empty scratch directory outside any
+   repository and any directory holding steering files (`mktemp -d` under `/tmp`,
+   never `build/` or `clients/` in this repo), holding only its inputs, with
+   `HOME` (and `CODEX_HOME` or the runtime's config-home variable) pointed at
+   that directory, carrying over only the runtime's credentials, so no
    user-level steering file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`,
    `~/.gemini/GEMINI.md`) loads either and its first read is the cut itself. An
    Agent-tool subagent of the drafting session inherits its loaded instructions,
@@ -144,9 +149,9 @@ private: never name a client in a file that gets committed.
   plus evidence in a voice the client would say out loud: no parts bill (cipher names,
   token formats, monitoring tools belong on the CV, the letter says why they mattered),
   no apology, no defensive framing ("the best evidence I can offer"), no JD phrase
-  mirrored into the self-description. Before the verdict is recorded, the letter goes
-  through the grounding review (step 7, including every repository it links to) and the
-  credibility review (step 8), and letters are versioned beside the CV (`letter-v<N>.md`).
+  mirrored into the self-description. The letter is drafted before step 7 (see the order
+  there), so the grounding review, including every repository it links to, and the
+  credibility review read it too; letters are versioned beside the CV (`letter-v<N>.md`).
 - **Freeze it**: `bin/career cv version <name> <jd-snapshot> -c <client>` builds and
   freezes the cut as `applications/<company>/<vacancy-id>-<title>/v<N>/` with a
   `REVIEW.md` skeleton. The grounding findings, the credibility read and the verdict

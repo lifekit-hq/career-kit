@@ -125,7 +125,12 @@ private: never name a client in a file that gets committed.
    run non-interactively over the same inputs. A judge declared **blind** reads no
    steering files first (no `CLAUDE.md`, `AGENTS.md`, this skill, vault page or
    drafting notes): start it in an empty scratch directory holding only its
-   inputs, so its first read is the cut itself.
+   inputs, with `HOME` (and `CODEX_HOME` or the runtime's config-home variable)
+   pointed at that directory, carrying over only the runtime's credentials, so no
+   user-level steering file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`,
+   `~/.gemini/GEMINI.md`) loads either and its first read is the cut itself. An
+   Agent-tool subagent of the drafting session inherits its loaded instructions,
+   so it is never the blind judge.
 9. **Show the PDF**, the missing-keyword list and both reviews to Denys only after
    the verdict is recorded with `bin/career cv verdict`. Iterate on
    the YAML; every cut goes through steps 4 to 8 again. Keep it **one page**
@@ -139,8 +144,9 @@ private: never name a client in a file that gets committed.
   plus evidence in a voice the client would say out loud: no parts bill (cipher names,
   token formats, monitoring tools belong on the CV, the letter says why they mattered),
   no apology, no defensive framing ("the best evidence I can offer"), no JD phrase
-  mirrored into the self-description. The credibility review (step 8) reads the letter
-  too, and letters are versioned beside the CV (`letter-v<N>.md`).
+  mirrored into the self-description. Before the verdict is recorded, the letter goes
+  through the grounding review (step 7, including every repository it links to) and the
+  credibility review (step 8), and letters are versioned beside the CV (`letter-v<N>.md`).
 - **Freeze it**: `bin/career cv version <name> <jd-snapshot> -c <client>` builds and
   freezes the cut as `applications/<company>/<vacancy-id>-<title>/v<N>/` with a
   `REVIEW.md` skeleton. The grounding findings, the credibility read and the verdict

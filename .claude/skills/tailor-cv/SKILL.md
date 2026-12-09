@@ -83,15 +83,25 @@ private: never name a client in a file that gets committed.
 6. **Consistency-check**: `bin/career cv lint <name> -c <client>` cross-checks the CV
    against the latest LinkedIn snapshot. Recruiters do this by hand; a mismatch in a
    role title or a date is the cheapest kind of credibility loss.
-7. **Adversarial review**: dispatch a subagent with the built ATS text, the JD, and
-   the client's `profile.yml` + vault constraints, told to attack the draft, not
-   admire it. Findings come back typed: **grounding** (a date, title, scope or number
-   the ground truth does not support - always fix) vs **style** (emphasis, phrasing -
-   judgement). Never apply a suggestion that would fabricate; a genuine gap stays a
-   gap and goes to the letter's honest bridge instead.
+7. **Adversarial review**: first list every repository the CV or letter links to
+   (each repo URL in the built ATS text and in the letter draft). Dispatch a
+   subagent with the built ATS text, the letter draft, the JD, the client's
+   `profile.yml` + vault constraints, and that repository list, told to attack the
+   draft, not admire it. For each repository it reads the README first, because
+   that is what an interviewer opens before the call, then checks every security
+   or architecture claim the CV or letter makes about that project against the
+   code and the README: an authorization model, a runtime mode, an isolation or
+   encryption property, and any universal ("every sensitive operation", "all",
+   "never") that one grep can disprove. Findings come back typed: **grounding** (a
+   date, title, scope or number the ground truth does not support, or a claim a
+   linked repository's code or README contradicts - always fix) vs **style**
+   (emphasis, phrasing - judgement). A contradicted claim that comes back in a later
+   cut goes into the client's `forbidden_claims.yml` (see Rules). Never apply a
+   suggestion that would fabricate; a genuine gap stays a gap and goes to the
+   letter's honest bridge instead.
 8. **Credibility review** - the pass grounding cannot do, because nothing it
-   catches is false. Read the built ATS text from two chairs and report per
-   sentence what each would discount or laugh at:
+   catches is false. A judge reads the built ATS text from two chairs and reports
+   per sentence what each would discount or laugh at:
    - **the target company's recruiter, 30 seconds**: does the profile read as a
      person or as the posting mirrored back; do the jobs get the space the
      projects get; does the title match the evidence under it; is there filler.
@@ -107,7 +117,17 @@ private: never name a client in a file that gets committed.
    `VERSIONS.md` and `REVIEW.md` agree.
    The two reviews are not interchangeable: a draft passes grounding and still
    fails here, and this pass never overrides a grounding finding.
-9. **Show the PDF**, the missing-keyword list and both reviews to Denys. Iterate on
+
+   **Who judges.** Steps 7 and 8 are judge roles, and a judge that scores a cut
+   before the client first sees it is never the session that drafted it: dispatch
+   a fresh subagent or another runtime. When a runtime of another model family is
+   installed on the machine (`command -v codex gemini`), it takes one judge role,
+   run non-interactively over the same inputs. A judge declared **blind** reads no
+   steering files first (no `CLAUDE.md`, `AGENTS.md`, this skill, vault page or
+   drafting notes): start it in an empty scratch directory holding only its
+   inputs, so its first read is the cut itself.
+9. **Show the PDF**, the missing-keyword list and both reviews to Denys only after
+   the verdict is recorded with `bin/career cv verdict`. Iterate on
    the YAML; every cut goes through steps 4 to 8 again. Keep it **one page**
    unless told otherwise.
 

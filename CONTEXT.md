@@ -64,7 +64,7 @@ _Avoid_: version (the verb and `VERSIONS.md` use it for the same thing)
 The review outcome recorded on a cut: `rejected`, `submittable`, or `confirm` (stored as submittable with confirmations), written to `VERSIONS.md` and `REVIEW.md` together.
 
 **Grounding review**:
-The review step of `tailor-cv` that checks every CV claim against the client's facts.
+The review step of `tailor-cv` that checks every CV and letter claim against the client's facts, and each security or architecture claim against the code and README of every repository the CV or letter links to.
 
 **Credibility review**:
 The review step of `tailor-cv` that enforces the writing rules (problem and decision before framework feature).

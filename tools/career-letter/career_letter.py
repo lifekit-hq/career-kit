@@ -126,8 +126,9 @@ def gap_terms(job: dict, text: str) -> list:
 
 def signals(job: dict, text: str) -> dict:
     cv = text.lower()
+    have = set(jd_intel.tokens(text))
     want = list(dict.fromkeys(jd_intel.requirement_tokens(job)))  # posting order
-    return {"matched": [w for w in want if w in cv],
+    return {"matched": [w for w in want if w in have],
             "unevidenced": gap_terms(job, text),
             "noise_filtered": sum(w not in cv and w in NOT_A_GAP for w in want)}
 

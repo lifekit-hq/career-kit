@@ -53,6 +53,17 @@ class Grounding(Base):
     def test_jd_language_the_cv_backs_is_matched(self):
         self.assertIn("instagram", self.build()["signals"]["matched"])
 
+    def test_a_term_inside_a_longer_cv_word_is_not_matched(self):
+        # "trust" does not back Rust, "JavaScript" does not back Java: the
+        # lead line would otherwise tell the writer the CV backs both.
+        job = dict(JOB, description=["Rust and Java required."])
+        matched = cl.signals(job, "Built trust with JavaScript teams.")["matched"]
+        self.assertNotIn("rust", matched)
+        self.assertNotIn("java", matched)
+        self.assertIn("javascript", cl.signals(
+            dict(JOB, description=["JavaScript required."]),
+            "Built trust with JavaScript teams.")["matched"])
+
     def test_jd_language_the_cv_does_not_back_is_flagged(self):
         # Marketo and Kubernetes appear nowhere in the CV: claiming either is
         # the exact fabrication a work trial exposes.

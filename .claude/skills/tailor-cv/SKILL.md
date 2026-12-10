@@ -161,7 +161,7 @@ private: never name a client in a file that gets committed.
   the PDF: write the grounding findings and the credibility read from steps 7 and 8
   into that skeleton, then record the verdict with `bin/career cv verdict`, which
   writes the `Verdict:` line of `REVIEW.md` and the row in `VERSIONS.md` together.
-  `REVIEW.md` is the only file that sitting writes; the cut's CV files (variant,
+  `REVIEW.md` is the only file in `v<N>/` that sitting writes; the cut's CV files (variant,
   RenderCV input, PDF, ATS text) are never edited. After it the `v<N>/` is closed:
   a change to the CV is the next cut, and a later verdict on the same cut goes
   through `bin/career cv verdict` again.

@@ -10,6 +10,13 @@ The dispatched set is read from bin/career's `case` arms, not from a list kept
 here, so a new verb is checked the moment it is wired in; the test below that
 pins it to test_envelope.VERBS guards the parser itself.
 
+Parsing bin/career's source is a deliberate tradeoff. It proves what the
+dispatcher's text names, not what it routes: a commented-out guard or a
+refactor of the dispatch shape changes what the parser sees without changing
+behaviour. Without the parse, though, a verb added to bin/career but to
+neither the verb reference nor CONTRACT.md (nor VERBS) would go undetected,
+which is exactly the drift #75 closes.
+
 Run:  python3 -m unittest discover -s tools/career-cli
 """
 import re

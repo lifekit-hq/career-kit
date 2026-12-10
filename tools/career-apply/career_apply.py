@@ -4,6 +4,10 @@
     python3 career_apply.py list <client-dir> [--status S] [--json]
     python3 career_apply.py set  <client-dir> <id> [--status S] [--followup D] ...
     python3 career_apply.py followup <client-dir> [--on DATE] [--json]
+    python3 career_apply.py refer <client-dir> <company> [--id X] [--via NAME] [--on DATE] ...
+    python3 career_apply.py outcome <client-dir> <ref-id> <asked|referred|declined|no-reply> [--on DATE]
+    python3 career_apply.py referrals <client-dir> [--json]
+    python3 career_apply.py week <client-dir> [--on DATE] [--json]
 
 A hunt without a ledger loses the thread: which variant went where, on what
 date, and what came back. The store is `<client-dir>/applications.yml`, private
@@ -15,6 +19,17 @@ never restates by hand what the capture already knows. The row's `id` is the
 posting's own vacancy id (`jobId`), the one thing that tells two live postings
 of the same role apart and the thing a human already types when chasing; a
 capture without one needs an explicit `--id`, never a guessed counter.
+
+A referral (`refer`) is a request to a person to refer the client to an
+employer, kept in the same file under `referrals:`. It is not a posting, so it
+has no vacancy id of its own: its row id is a `ref-<n>` handle the tool mints,
+and the posting it targets, when there is one, is carried as `vacancy`. The
+person asked (`via`) is a name, which is why it lives only here, under
+clients/.
+
+`week` is the weekly number: for one ISO week, the applications sent (their
+`applied` date, the date `add` or `set --status sent` stamps when a row goes
+out) and the referrals asked (their `asked` date).
 
 Exit codes: 0 = ok, 1 = operational failure, 2 = usage error.
 """
@@ -46,6 +61,10 @@ NO_FOLLOWUP_STATUSES = ("drafted", "rejected", "ghosted", "withdrawn")
 
 FOLLOWUP_DAYS = 7
 
+# What came of a referral request. `asked` is where every one starts; the rest
+# are what the person did: referred us, said no, or never answered.
+OUTCOMES = ("asked", "referred", "declined", "no-reply")
+
 
 class Usage(Exception):
     """Bad arguments - exit 2, per docs/CONTRACT.md."""
@@ -57,26 +76,28 @@ def load(client_dir: Path) -> dict:
     not as an empty list."""
     p = client_dir / LEDGER
     if not p.exists():
-        return {"schema": SCHEMA, "applications": []}
+        return {"schema": SCHEMA, "applications": [], "referrals": []}
     doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
     if not isinstance(doc, dict):
         raise Usage(f"{p} is not a mapping - expected `applications:` at the top level")
     doc["schema"] = doc.get("schema") or SCHEMA
-    apps = doc.get("applications") or []
-    if not isinstance(apps, list):
-        raise Usage(f"{p}: `applications` must be a list, got {type(apps).__name__}")
-    doc["applications"] = [_normalize(a, p) for a in apps]
+    for key, what, fields in (("applications", "application", ("applied", "followup")),
+                              ("referrals", "referral", ("asked", "answered"))):
+        rows = doc.get(key) or []
+        if not isinstance(rows, list):
+            raise Usage(f"{p}: `{key}` must be a list, got {type(rows).__name__}")
+        doc[key] = [_normalize(r, p, what, fields) for r in rows]
     return doc
 
 
-def _normalize(entry, path):
+def _normalize(entry, path, what="application", fields=("applied", "followup")):
     """YAML parses an unquoted 2026-08-01 as a date object, and we compare and
     store these as ISO strings. Our own writer quotes them, so this only bites
     a hand-edited file - which is exactly the file we tell people to edit."""
     if not isinstance(entry, dict):
-        raise Usage(f"{path}: every application must be a mapping, got "
+        raise Usage(f"{path}: every {what} must be a mapping, got "
                     f"{type(entry).__name__}")
-    for k in ("applied", "followup"):
+    for k in fields:
         v = entry.get(k)
         if isinstance(v, datetime):
             entry[k] = v.date().isoformat()
@@ -86,6 +107,9 @@ def _normalize(entry, path):
 
 
 def save(client_dir: Path, doc: dict) -> None:
+    # A ledger that never recorded a referral keeps the shape it always had.
+    if not doc.get("referrals"):
+        doc = {k: v for k, v in doc.items() if k != "referrals"}
     (client_dir / LEDGER).write_text(
         "# career-kit application ledger - `career apply`. Hand-editable.\n"
         + yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=1000),
@@ -326,7 +350,114 @@ def cmd_followup(args) -> dict:
     return {"due": due, "count": len(due), "on": on}
 
 
+def ref_id(refs: list) -> str:
+    """A referral is not a posting, so there is no vacancy id to key it by;
+    `ref-<n>`, one past the highest in the file, is a handle to update it by."""
+    nums = [int(m.group(1)) for r in refs
+            if (m := re.fullmatch(r"ref-(\d+)", str(r.get("id"))))]
+    return f"ref-{max(nums, default=0) + 1}"
+
+
+def cmd_refer(args) -> dict:
+    client_dir = Path(args.client_dir)
+    company = (args.company or "").strip()
+    if not company:
+        raise Usage("refer needs the employer: career apply refer <company>")
+    asked = parse_date(args.on, "on") if args.on else args.today
+    doc = load(client_dir)
+    entry = {
+        "id": ref_id(doc["referrals"]),
+        "company": company,
+        "vacancy": args.id,
+        "via": args.via,
+        "asked": asked,
+        "outcome": "asked",
+        "answered": None,
+    }
+    doc["referrals"].append(entry)
+    save(client_dir, doc)
+    return {"added": entry, "count": len(doc["referrals"])}
+
+
+def cmd_outcome(args) -> dict:
+    client_dir = Path(args.client_dir)
+    if args.outcome not in OUTCOMES:
+        raise Usage(f"unknown outcome {args.outcome!r}; one of {', '.join(OUTCOMES)}")
+    doc = load(client_dir)
+    match = [r for r in doc["referrals"] if str(r.get("id")) == args.ref_id]
+    if not match:
+        raise Usage(f"no referral with id {args.ref_id!r} - see: career apply referrals")
+    entry = match[0]
+    entry["outcome"] = args.outcome
+    # Back to `asked` means nothing has come back yet, so there is no answer
+    # date to keep.
+    entry["answered"] = (None if args.outcome == "asked" else
+                         parse_date(args.on, "on") if args.on else args.today)
+    save(client_dir, doc)
+    return {"updated": entry}
+
+
+def cmd_referrals(args) -> dict:
+    refs = load(Path(args.client_dir))["referrals"]
+    return {"referrals": refs, "count": len(refs)}
+
+
+def cmd_week(args) -> dict:
+    """The weekly number: applications sent and referrals asked in the ISO week
+    (Monday to Sunday) holding --on. Read from the dates the ledger already
+    stamps, so the count is never rebuilt from memory."""
+    on = date.fromisoformat(parse_date(args.on, "on") if args.on else args.today)
+    monday = on - timedelta(days=on.weekday())
+    start, end = monday.isoformat(), (monday + timedelta(days=6)).isoformat()
+    year, week, _ = on.isocalendar()
+    doc = load(Path(args.client_dir))
+
+    def within(v) -> bool:
+        return isinstance(v, str) and start <= v <= end
+
+    # `applied` is stamped only when a row goes out, so a draft never counts.
+    sent = sorted((a for a in doc["applications"]
+                   if a.get("status") != "drafted" and within(a.get("applied"))),
+                  key=lambda a: a["applied"])
+    asked = sorted((r for r in doc["referrals"] if within(r.get("asked"))),
+                   key=lambda r: r["asked"])
+    return {"week": f"{year}-W{week:02d}", "from": start, "to": end,
+            "sent": sent, "referrals": asked,
+            "count": {"sent": len(sent), "referrals": len(asked),
+                      "total": len(sent) + len(asked)}}
+
+
+def _ref_line(r: dict) -> str:
+    return (f"  {r['id']}  {r.get('outcome') or '':<8} {r.get('asked') or '-':<11} "
+            f"{r.get('company') or '?'}"
+            + (f" [{r['vacancy']}]" if r.get("vacancy") else "")
+            + (f" via {r['via']}" if r.get("via") else ""))
+
+
 def render(verb: str, data: dict) -> str:
+    if verb == "refer":
+        r = data["added"]
+        return (f"→ {r['id']}  asked {r.get('via') or '(someone)'} about "
+                f"{r['company']}" + (f" [{r['vacancy']}]" if r.get("vacancy") else "")
+                + f" on {r['asked']}")
+    if verb == "outcome":
+        r = data["updated"]
+        return (f"→ {r['id']}  {r['company']} · {r['outcome']}"
+                + (f" on {r['answered']}" if r.get("answered") else ""))
+    if verb == "referrals":
+        refs = data["referrals"]
+        if not refs:
+            return "no referrals recorded"
+        return f"{len(refs)} referral(s):\n" + "\n".join(_ref_line(r) for r in refs)
+    if verb == "week":
+        c = data["count"]
+        out = [f"{data['week']} ({data['from']} - {data['to']}): weekly number "
+               f"{c['total']} - {c['sent']} application(s) sent, "
+               f"{c['referrals']} referral(s) asked"]
+        out += [f"  {a['id']}  {a['applied']}  {(a.get('company') or '?')} - "
+                f"{(a.get('role') or '?')}" for a in data["sent"]]
+        out += [_ref_line(r) for r in data["referrals"]]
+        return "\n".join(out)
     if verb == "add":
         e = data["added"]
         when = (f"applied {e['applied']} · follow up {e['followup']}"
@@ -396,6 +527,24 @@ def main(argv=None, today=None):
     s.add_argument("--chased", nargs="?", const="", metavar="DATE",
                    help="record a chase sent on DATE (default: today); "
                         "restarts the follow-up clock")
+
+    r = sub.add_parser("refer", parents=[common]); r.set_defaults(fn=cmd_refer)
+    r.add_argument("client_dir"); r.add_argument("company")
+    r.add_argument("--id", help="vacancy id of the posting the referral is for")
+    r.add_argument("--via", help="who was asked")
+    r.add_argument("--on", help="the date they were asked (default: today)")
+
+    o = sub.add_parser("outcome", parents=[common]); o.set_defaults(fn=cmd_outcome)
+    o.add_argument("client_dir"); o.add_argument("ref_id")
+    o.add_argument("outcome", help=" | ".join(OUTCOMES))
+    o.add_argument("--on", help="the date it came back (default: today)")
+
+    rl = sub.add_parser("referrals", parents=[common]); rl.set_defaults(fn=cmd_referrals)
+    rl.add_argument("client_dir")
+
+    w = sub.add_parser("week", parents=[common]); w.set_defaults(fn=cmd_week)
+    w.add_argument("client_dir")
+    w.add_argument("--on", help="any date in the ISO week to count (default: today)")
 
     args = ap.parse_args(argv)
     args.today = today or date.today().isoformat()

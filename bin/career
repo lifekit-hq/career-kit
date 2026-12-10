@@ -7,7 +7,9 @@
 #   career cv version <variant> <jd-snapshot> [--id X]  build + freeze an immutable v<N> of an application
 #   career cv verdict v<N> <rejected|submittable|confirm> [--jd S|--app P] [--note T]  record the review verdict in VERSIONS.md and REVIEW.md
 #   career cv prep <jd-snapshot> [variant] [--version vN]  interview-prep pack: stories, gaps, questions
-#   career apply add|list|set [...]           application ledger
+#   career apply add|list|set|followup [...]  application ledger
+#   career apply refer|outcome|referrals [...]  referrals asked, in the same ledger
+#   career apply week [--on DATE]             the weekly number: applications sent + referrals asked
 #   career doctor                             preflight: what is missing before a verb needs it
 #   career cv lint [variant]                  cross-check CV vs latest LinkedIn snapshot
 #   career linkedin capture <url|public-id>   snapshot a profile into the store
@@ -363,7 +365,7 @@ case "$lane" in
   apply)
     require_client_dir
     case "$verb" in
-      add|list|set|followup) ;;
+      add|list|set|followup|refer|outcome|referrals|week) ;;
       *) usage ;;
     esac
     shift 2 || true

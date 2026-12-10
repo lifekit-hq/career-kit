@@ -74,6 +74,9 @@ bin/career apply add <jd-snapshot> --variant openai --version v2   # record an a
 bin/career apply add <jd-snapshot> --status drafted   # prepared, not sent: listed, never chased
 bin/career apply set <vacancy-id> --chased   # record a chase against that posting
 bin/career apply followup                    # what's due to chase
+bin/career apply refer <company> --via <name>   # record a referral asked (--id <vacancy-id> for one posting)
+bin/career apply outcome ref-1 referred       # what came of it: asked|referred|declined|no-reply
+bin/career apply week                        # the weekly number: applications sent + referrals asked this ISO week
 ```
 
 Every verb takes `-c <client>` and `--json`. With `--json` it prints exactly one

@@ -18,7 +18,7 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   |------|---------------------|-----------------|
   | `cv` | `build`, `ats`, `match`, `lint`, `letter`, `version`, `verdict`, `prep` | - |
   | `linkedin` | `capture`, `diff`, `audit`, `jd`, `keywords`, `benchmark` | - |
-  | `apply` | `add`, `list`, `set`, `followup` | - |
+  | `apply` | `add`, `list`, `set`, `followup`, `refer`, `outcome`, `referrals`, `week` | - |
   | `jd` | `add` | - |
   | `portfolio` | - | (lane reserved) |
   | `strategy` | - | (lane reserved) |
@@ -86,6 +86,18 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   own vacancy id, read from the capture (`jobId`); a capture without one needs
   an explicit `--id`, and the same id twice is a usage error unless `--reapply`
   (which suffixes it). The tool never mints an id of its own.
+- **referral** - `apply refer <company> [--id <vacancy-id>] [--via <name>]
+  [--on DATE]` records a referral asked of a person, in the same
+  `applications.yml` under `referrals:`, starting at outcome `asked`.
+  `apply outcome <ref-id> <asked|referred|declined|no-reply> [--on DATE]`
+  records what came back and dates it; `apply referrals` lists them. A
+  referral is not a posting, so its id is a `ref-<n>` handle the tool mints;
+  the posting it targets, if any, is its `vacancy`.
+- **weekly number** - `apply week [--on DATE]` reports, for the ISO week
+  (Monday to Sunday) holding DATE (default today), the applications sent (by
+  their `applied` date; a draft has none) and the referrals asked (by their
+  `asked` date), as `data.sent`, `data.referrals` and `data.count`
+  (`sent`, `referrals`, `total`).
 
 `bin/cv` remains as a back-compat alias for the `cv` lane.
 

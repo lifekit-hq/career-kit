@@ -409,9 +409,10 @@ def _check_highlights(sections: dict[str, Any]) -> None:
 # "economy". These patterns match whole words only. Mixed tense inside a past
 # role is not here: no regex reads it reliably, so it stays a review item.
 _PRONOUN = re.compile(
-    # "I" alone or contracted ("I'm"), not inside "I/O"; me/my/mine/myself in
-    # lower or title case, so an all-caps abbreviation ("ME") is left alone.
-    r"(?<![\w/])I(?![\w/])|\b[Mm](?:e|y|ine|yself)\b")
+    # "I" alone or contracted ("I'm"), not inside "I/O", "D&I" or "I-9";
+    # me/my/mine/myself in lower or title case, so an all-caps abbreviation
+    # ("ME") is left alone.
+    r"(?<![\w/&])I(?![\w/&-])|\b[Mm](?:e|y|ine|yself)\b")
 _SO_CLAUSE = re.compile(r"\bso\s+that\b|,\s*so\s", re.I)
 HEDGES = ("prototype only", "not used in production", "tried", "experimented")
 _HEDGE = re.compile(

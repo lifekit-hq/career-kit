@@ -116,6 +116,8 @@ class CheckVoice(unittest.TestCase):
         "Modelled the token economy for the in-game store.",
         "Wrote the weekly incident summary for leadership.",
         "Cut I/O wait 30% by batching disk writes.",
+        "Led D&I programs across 3 offices.",
+        "Automated I-9 checks for 400 hires.",
         "Added a retried, idempotent payment webhook.",
         "Ran an A/B experiment on onboarding, lifting activation 12%.",
         "Shipped the prototype to production in two weeks.",

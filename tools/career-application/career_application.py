@@ -120,13 +120,22 @@ def ledger_id(rows: Sequence[Row], base: str, reapply: bool) -> str:
     """The id of a new ledger row. A second row for the same posting is
     refused: it is almost always the same application recorded twice. A
     genuine re-application says so with --reapply and gets a suffixed id, so
-    the first row stays intact."""
+    the first row stays intact. A reapplication follows a closed row: while
+    the posting's latest row is live, --reapply is refused, so the id agrees
+    with the folder `cut_application_id` freezes cuts into."""
     used = {str(row.get("id")) for row in rows}
     if base not in used:
         return base
     if not reapply:
         raise Usage(f"application {base!r} is already recorded - see: career apply "
                     "list; pass --reapply if this is a genuine second application")
+    recorded = _recorded(rows, base)
+    latest = max(recorded)
+    if recorded[latest].get("status") not in CLOSED_STATUSES:
+        live = base if latest == 1 else f"{base}-{latest}"
+        raise Usage(f"application {live!r} is still {recorded[latest].get('status')} - "
+                    f"close it first: career apply set {live} --status "
+                    "ghosted|withdrawn|rejected")
     n = 2
     while f"{base}-{n}" in used:
         n += 1

@@ -93,9 +93,20 @@ class ApplicationId(unittest.TestCase):
         self.assertIn("--reapply", str(e.exception))
 
     def test_reapplications_count_up_from_2(self):
-        rows = [{"id": "123"}]
+        rows = [{"id": "123", "status": "rejected"}]
         self.assertEqual(ca.ledger_id(rows, "123", True), "123-2")
-        self.assertEqual(ca.ledger_id(rows + [{"id": "123-2"}], "123", True), "123-3")
+        rows.append({"id": "123-2", "status": "ghosted"})
+        self.assertEqual(ca.ledger_id(rows, "123", True), "123-3")
+
+    def test_a_reapplication_is_refused_while_the_latest_row_is_live(self):
+        for status in ("drafted", "sent", "replied", "interview"):
+            for rows, live in (([{"id": "123", "status": status}], "123"),
+                               ([{"id": "123", "status": "withdrawn"},
+                                 {"id": "123-2", "status": status}], "123-2")):
+                with self.assertRaises(ca.Usage, msg=status) as e:
+                    ca.ledger_id(rows, "123", True)
+                self.assertIn(f"career apply set {live} --status ghosted|withdrawn|rejected",
+                              str(e.exception))
 
     def test_a_cut_belongs_to_the_live_application(self):
         self.assertEqual(ca.cut_application_id([], "123"), "123")

@@ -32,7 +32,7 @@ bin/career jd add <ashby|greenhouse|lever-url | file> [--company X --title Y --l
 bin/career apply add <jd-snapshot> [--variant v] [--version vN] [--id X] [--reapply] [--status drafted|sent] [-c client]
                                           # record an application (company/role read from the snapshot; --version = the frozen cut sent, refused if that cut was never frozen)
                                           # row id = the posting's vacancy id (jobId); --id when the snapshot has none;
-                                          # the same posting twice is refused unless --reapply (id gets a -2 suffix);
+                                          # the same posting twice is refused unless --reapply (id gets a -2 suffix; refused while the latest row is open);
                                           # --status drafted: prepared, not sent (no dates, never chased)
 bin/career apply list [--status s] [-c client]  # the ledger (+ derived days-quiet / chase count)
 bin/career apply set <vacancy-id> --status drafted|sent|replied|interview|rejected|ghosted|withdrawn [--followup DATE]

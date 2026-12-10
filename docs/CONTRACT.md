@@ -107,7 +107,10 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
 - **application id** - a ledger row (`apply` lane) is keyed by the posting's
   own vacancy id, read from the job snapshot (`jobId`); a snapshot without one needs
   an explicit `--id`, and the same id twice is a usage error unless `--reapply`
-  (which suffixes it). The tool never mints an id of its own.
+  (which suffixes it). A reapplication follows a closed row: `--reapply` is a
+  usage error while the posting's latest row is open (drafted, sent, replied,
+  interview), naming `career apply set <id> --status ghosted|withdrawn|rejected`.
+  The tool never mints an id of its own.
 - **referral** - `apply refer <company> [--id <vacancy-id>] [--via <name>]
   [--on DATE]` records a referral asked of a person, in the same
   `applications.yml` under `referrals:`, starting at outcome `asked`.

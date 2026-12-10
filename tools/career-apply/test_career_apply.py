@@ -38,6 +38,9 @@ class Base(unittest.TestCase):
     def add(self, *extra):
         return self.run_cli("add", str(self.client), str(self.snap), *extra)
 
+    def close(self, row_id, status="ghosted"):
+        self.run_cli("set", str(self.client), row_id, "--status", status)
+
     def cut(self, version, application_id="4437630034"):
         """A frozen cut of this posting, where `career cv version` puts it."""
         d = (self.client / "applications" / "pardgroup"
@@ -77,11 +80,26 @@ class Add(Base):
 
     def test_reapply_records_a_second_row_with_a_suffixed_id(self):
         self.add()
+        self.close("4437630034")
         _, d = self.add("--reapply")
         self.assertEqual(d["added"]["id"], "4437630034-2")
+        self.close("4437630034-2", "rejected")
         _, d = self.add("--reapply")
         self.assertEqual(d["added"]["id"], "4437630034-3")
         self.assertEqual(d["count"], 3)
+
+    def test_reapply_is_refused_while_the_first_application_is_open(self):
+        # A cut taken now still lands in the open application's folder, so a
+        # suffixed row would name a folder no cut is in.
+        self.add()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(buf):
+            code = career_apply.main(["add", str(self.client), str(self.snap), "--reapply"],
+                                     today=TODAY)
+        self.assertEqual(code, 2)
+        self.assertIn("career apply set 4437630034 --status ghosted|withdrawn|rejected",
+                      buf.getvalue())
+        self.assertEqual(self.run_cli("list", str(self.client))[1]["count"], 1)
 
     def test_a_capture_without_a_vacancy_id_requires_an_explicit_id(self):
         # A careers-page snapshot has no jobId; guessing one would be worse
@@ -111,6 +129,7 @@ class Add(Base):
     def test_a_reapplication_s_version_is_looked_up_in_its_own_cut_folder(self):
         self.cut("v1")
         self.add("--version", "v1")
+        self.close("4437630034", "rejected")
         code, _ = self.add("--reapply", "--version", "v1")
         self.assertEqual(code, 2)          # the first application's v1 is not this one's
         self.cut("v1", "4437630034-2")
@@ -207,9 +226,9 @@ class Followup(Base):
 
     def test_most_overdue_first(self):
         self.add("--applied", "2026-08-10")           # followup 08-17
-        self.add("--applied", "2026-08-19", "--reapply")   # followup 08-26
+        self.add("--applied", "2026-08-19", "--id", "board-7")   # followup 08-26
         due = self.due("2026-08-30")["due"]
-        self.assertEqual([a["id"] for a in due], ["4437630034", "4437630034-2"])
+        self.assertEqual([a["id"] for a in due], ["4437630034", "board-7"])
         self.assertGreater(due[0]["days_overdue"], due[1]["days_overdue"])
 
 
@@ -465,6 +484,7 @@ class SameRoleUnderAnotherId(Base):
 
     def test_a_deliberate_reapply_to_the_same_posting_does_not_warn(self):
         self.add()
+        self.close("4437630034")
         _, d = self.add("--reapply")
         self.assertEqual(d["warnings"], [])
 
@@ -568,7 +588,7 @@ class Week(Base):
 
     def test_sent_applications_and_asked_referrals_count_by_their_date(self):
         self.add("--applied", "2026-08-17")               # Monday: in
-        self.add("--reapply", "--applied", "2026-08-16")  # Sunday before: out
+        self.add("--id", "board-7", "--applied", "2026-08-16")  # Sunday before: out
         self.run_cli("refer", str(self.client), "Example Corp", "--on", "2026-08-23")
         self.run_cli("refer", str(self.client), "Other Corp", "--on", "2026-08-24")
         d = self.week()

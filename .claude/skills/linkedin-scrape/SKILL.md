@@ -48,7 +48,7 @@ let the LLM (you) turn text → JSON. Never OCR the screenshots.**
 1. **Ensure the browser is up and logged in.** If `connectOverCDP('http://127.0.0.1:9777')`
    fails, launch Chrome as above and ask Denys to log in. If a page lands on
    `authwall`/`login`, the session expired — ask him to log in again.
-2. **Run the tool** - prefer the CLI so the capture lands in the dated store:
+2. **Run the tool** - prefer the CLI so the snapshot lands in the dated store:
    ```bash
    bin/career linkedin capture <profile-url-or-id> -c <client>
    # or, standalone (ad-hoc target, e.g. researching a recruiter):

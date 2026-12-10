@@ -14,7 +14,7 @@ Render it with:  rendercv render build/<client>/<variant>.rendercv.yaml
 (`career cv build` does both.)
 
 Design contract (per client, under clients/<client>/):
-  profile.yml   = the scaffold (facts stated once): who/where/when, contact,
+  profile.yml   = the truth (facts stated once): who/where/when, contact,
                   education, default skills. Stable across applications.
   variants/*.yml = the framing (per role): selection, order, and prose.
   design.yaml    = RenderCV design block (the look). Shared from data/design.yaml,

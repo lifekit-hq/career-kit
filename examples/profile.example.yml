@@ -25,7 +25,7 @@ summary: >-
   Engineer with N years building reliable services. One or two sentences on
   strengths — kept in profile.yml as the default; variants override per role.
 
-# Keyed roles. who/where/when lives here (the scaffold). Variants select order
+# Keyed roles. who/where/when lives here (the truth). Variants select order
 # via experience_order and patch bullets via experience_overrides[<key>].
 experience:
   - key: acme

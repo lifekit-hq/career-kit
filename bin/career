@@ -2,7 +2,7 @@
 # career - the executor CLI. One precise chunk of career work per verb.
 # Contract (taxonomy, JSON envelope, exit codes): docs/CONTRACT.md
 #
-#   career cv build|ats|match [...]           CV lane (delegates to bin/cv)
+#   career cv build|ats|match [...]           CV lane: render a variant, read its ATS text, match a JD
 #   career cv letter <jd-snapshot> [variant]  grounded input pack for a cover letter
 #   career cv version <variant> <jd-snapshot> [--id X]  build + freeze an immutable v<N> of an application
 #   career cv verdict v<N> <rejected|submittable|confirm> [--jd S|--app P] [--note T]  record the review verdict in VERSIONS.md and REVIEW.md
@@ -37,6 +37,7 @@ JDADD="$ROOT/tools/jd-add/jd_add.py"
 VERSION="$ROOT/tools/career-version/career_version.py"
 VERDICT="$ROOT/tools/career-verdict/career_verdict.py"
 PREP="$ROOT/tools/career-prep/career_prep.py"
+RENDERCV=(uvx -q --from "rendercv[full]" rendercv)   # self-fetches on first run
 
 client="" json=0
 args=()
@@ -123,6 +124,42 @@ built_md() {
 require_built() {
   md="$(built_md "$1")"
   [ -n "$md" ] || fail "variant not built: $DATA/build/$client/$1 - run: career cv build $1 -c $client"
+}
+
+# step <cmd...> : one stage of a CV build. On success its stdout (RenderCV's
+# progress table) is dropped and its stderr replayed, so warnings stay visible.
+# On failure the stage's own words are the error: its stderr (generate.py's
+# message, a crash's traceback), else its stdout (RenderCV's validation table).
+# A traceback ends in its cause, so a long one keeps its last 20 lines and the
+# whole of it goes to stderr.
+step() {
+  local outf errf msg
+  outf="$(mktemp)"; errf="$(mktemp)"
+  if "$@" >"$outf" 2>"$errf"; then
+    cat "$errf" >&2; rm -f "$outf" "$errf"; return 0
+  fi
+  msg="$(cat "$errf")"; [ -n "$msg" ] || msg="$(cat "$outf")"
+  rm -f "$outf" "$errf"
+  if [ "$(printf '%s\n' "$msg" | wc -l)" -gt 20 ]; then
+    printf '%s\n' "$msg" >&2
+    msg="$(printf '%s\n' "$msg" | tail -n 20)"
+  fi
+  fail "${msg:-$1 exited non-zero with no output}"
+}
+
+# cv_build <variant> ; sets $pdf. Merge (generate.py), render (RenderCV), then
+# put back the connections RenderCV's Markdown template drops (the LinkedIn
+# link). The PDF is found on disk, never read off a tool's printed text.
+cv_build() {
+  local out="$DATA/build/$client/$1" f
+  step uv run -q "$ROOT/generate.py" "$1" -c "$client"
+  step "${RENDERCV[@]}" render "$DATA/build/$client/$1.rendercv.yaml" --output-folder "$out"
+  step uv run -q "$ROOT/generate.py" "$1" -c "$client" --patch-ats
+  pdf=""
+  for f in "$out"/*_CV.pdf; do
+    [ -f "$f" ] && { pdf="$f"; break; }
+  done
+  [ -n "$pdf" ] || fail "render wrote no PDF in $out"
 }
 
 require_client_dir() {
@@ -261,7 +298,7 @@ case "$lane" in
       [ -n "$variant" ] && [ -n "$snap" ] || usage_fail "usage: career cv version <variant> <jd-snapshot> [--id X]"
       vfile="$DATA/clients/$client/variants/$variant.yml"
       [ -f "$vfile" ] || usage_fail "no variant file: $vfile"
-      "$ROOT/bin/cv" build "$variant" -c "$client" >/dev/null || fail "cv build $variant failed"
+      cv_build "$variant"
       vargs=("$DATA/clients/$client" "$vfile" "$snap" "$DATA/build/$client/$variant" "${@:5}")
       if [ "$json" = 1 ]; then
         emit_tool python3 "$VERSION" "${vargs[@]}"
@@ -269,31 +306,41 @@ case "$lane" in
         exec python3 "$VERSION" "${vargs[@]}"
       fi
     fi
-    case "$verb" in
-      build|ats|match) ;;
-      *) usage ;;
-    esac
-    shift 2 || true
-    if [ "$json" = 0 ]; then
-      exec "$ROOT/bin/cv" "$verb" "$@" -c "$client"   # text mode passes through
-    fi
-    # --json is a contract, not a per-verb courtesy: every verb below answers
-    # with the envelope. bin/cv stays text-only; the shaping happens here.
-    out="$("$ROOT/bin/cv" "$verb" "$@" -c "$client")" || fail "cv $verb failed"
+    # build, ats and match run here, not through bin/cv (now an alias of this
+    # lane): the envelope is built from files and structured tool output, so
+    # rewording any human-readable line cannot change what an agent reads.
+    variant="${3:-baseline}"
     case "$verb" in
       build)
-        pdf="${out#→ }"
-        emit true "$(python3 -c 'import json,sys; print(json.dumps({"pdf": sys.argv[1]}))' "$pdf")" -
+        vfile="$DATA/clients/$client/variants/$variant.yml"
+        # baseline is the profile itself; any other name needs its file.
+        [ "$variant" = baseline ] || [ -f "$vfile" ] || usage_fail "no variant file: $vfile"
+        cv_build "$variant"
+        if [ "$json" = 1 ]; then
+          emit true "$(python3 -c 'import json,sys; print(json.dumps({"pdf": sys.argv[1]}))' "$pdf")" -
+        else
+          echo "→ $pdf"
+        fi
         ;;
       ats)
-        emit true "$(printf '%s' "$out" | python3 -c \
-          'import json,sys; print(json.dumps({"markdown": sys.stdin.read()}))')" -
+        require_built "$variant"
+        if [ "$json" = 1 ]; then
+          emit true "$(python3 -c 'import json,sys; print(json.dumps({"markdown": open(sys.argv[1], encoding="utf-8").read()}))' "$md")" -
+        else
+          cat "$md"
+        fi
         ;;
       match)
-        # bin/cv prints a header then "  - <word>" per missing keyword.
-        emit true "$(printf '%s\n' "$out" | python3 -c \
-          'import json,sys; print(json.dumps({"missing": [l[4:].rstrip("\n") for l in sys.stdin if l.startswith("  - ")]}))')" -
+        jd="${4:-}"
+        [ -n "$jd" ] || usage_fail "usage: career cv match <variant> <jd-file-or-job-snapshot>"
+        require_built "$variant"
+        if [ "$json" = 1 ]; then
+          emit_tool python3 "$JDINTEL" --missing "$md" "$jd"
+        else
+          exec python3 "$JDINTEL" --missing "$md" "$jd"
+        fi
         ;;
+      *) usage ;;
     esac
     ;;
 

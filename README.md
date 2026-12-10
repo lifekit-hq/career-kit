@@ -114,7 +114,7 @@ Keys under `experience_overrides` match the `key:` of each role in
 `profile.yml`. Section names map to builders in `generate.py`
 (profile · experience · projects · skills · education · languages).
 
-Two rules the build enforces, because both fail invisibly in the YAML and ship
+Rules the build enforces, because each fails invisibly in the YAML and ships
 straight to a recruiter:
 
 - **Never write `" - "` inside a bullet.** RenderCV parses it as a new list item
@@ -124,6 +124,11 @@ straight to a recruiter:
 - **Keep the text plain ASCII.** Invisible and exotic-space characters are
   folded automatically; a non-Latin lookalike (a Cyrillic `а` in "Manager")
   hard-fails the build, because an ATS keyword search never matches it.
+- **Write in the CV voice.** A bullet or the summary fails the build on a
+  first-person pronoun (I, me, my, mine, myself), a "so that" or ", so"
+  explanation clause, or a hedge ("prototype only", "not used in production",
+  "tried", "experimented"); any field fails on a stray HTML entity (`&amp;`) and
+  a name on a stray trailing `;`. Whole words only: "economy" and "I/O" pass.
 
 ## Restyle everything at once
 

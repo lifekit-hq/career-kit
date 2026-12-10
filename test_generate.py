@@ -92,6 +92,114 @@ class CheckBulletTypes(unittest.TestCase):
         self.assertIn("[Projects] a: b", str(ctx.exception))
 
 
+class CheckVoice(unittest.TestCase):
+    """The CV voice is implied first person with no "so that" explanation and
+    no hedging; a stray HTML entity is paste residue. The build fails naming
+    the line. See #71."""
+
+    MUST_FAIL = {
+        "I": "I rebuilt the billing service.",
+        "I'm": "I'm the owner of the billing service.",
+        "me": "Ran the rollout, which taught me Kafka.",
+        "my": "My team cut latency 40%.",
+        "mine": "Owned the design, which was mine end to end.",
+        "myself": "Wrote the migration myself.",
+        "so that": "Added caching so that pages load faster.",
+        ", so": "Cut p99 latency 40%, so pages load faster.",
+        "prototype only": "Built a search service (prototype only).",
+        "not used in production": "Shipped a Rust parser, not used in production.",
+        "tried": "Tried event sourcing for the ledger.",
+        "experimented": "Experimented with LLM ranking.",
+    }
+
+    MUST_PASS = (
+        "Modelled the token economy for the in-game store.",
+        "Wrote the weekly incident summary for leadership.",
+        "Cut I/O wait 30% by batching disk writes.",
+        "Led D&I programs across 3 offices.",
+        "Automated I-9 checks for 400 hires.",
+        "Added a retried, idempotent payment webhook.",
+        "Ran an A/B experiment on onboarding, lifting activation 12%.",
+        "Shipped the prototype to production in two weeks.",
+        "Promoted to lead the ME region rollout.",
+        "Owned CI/CD for six services; data mining over 2 TB.",
+        "Cut costs so far by 20%.",
+    )
+
+    def test_each_case_fails_naming_the_line(self):
+        for case, line in self.MUST_FAIL.items():
+            with self.subTest(case=case), self.assertRaises(SystemExit) as ctx:
+                generate.to_rendercv(cfg_with_bullets(line), {})
+            self.assertIn(f"[Experience] {line}", str(ctx.exception))
+
+    def test_lines_that_only_contain_a_pronoun_or_hedge_pass(self):
+        for line in self.MUST_PASS:
+            with self.subTest(line=line):
+                generate.to_rendercv(cfg_with_bullets(line), {})
+
+    def test_summary_is_checked(self):
+        with self.assertRaises(SystemExit) as ctx:
+            generate.to_rendercv(dict(CFG, summary="I build backend systems."), {})
+        self.assertIn("[Profile] I build backend systems.", str(ctx.exception))
+
+    def test_every_offending_line_is_listed_with_its_reason(self):
+        with self.assertRaises(SystemExit) as ctx:
+            generate.to_rendercv(cfg_with_bullets(
+                "My rollout.", "Clean bullet.", "Tried Go so that it scales."), {})
+        msg = str(ctx.exception)
+        self.assertIn("2 line(s)", msg)
+        self.assertIn("first-person pronoun 'My'", msg)
+        self.assertIn("hedge phrase 'Tried'", msg)
+        self.assertIn("\"so\" explanation clause 'so that'", msg)
+
+    def test_project_and_education_bullets_are_checked_too(self):
+        cfg = dict(CFG, sections=["projects"],
+                   projects=[{"name": "p", "url": "https://e.com",
+                              "bullets": ["Built it for my portfolio."]}])
+        with self.assertRaises(SystemExit):
+            generate.to_rendercv(cfg, {})
+
+
+class CheckEntities(unittest.TestCase):
+    """HTML escaping pasted from a web page reaches the PDF verbatim."""
+
+    def fails(self, cfg, *expect):
+        with self.assertRaises(SystemExit) as ctx:
+            generate.to_rendercv(cfg, {})
+        for e in expect:
+            self.assertIn(e, str(ctx.exception))
+
+    def test_named_entity_in_a_bullet_fails(self):
+        self.fails(cfg_with_bullets("Built R&amp;D tooling."),
+                   "R&amp;D", "HTML entity &amp;")
+
+    def test_numeric_entity_fails(self):
+        self.fails(cfg_with_bullets("Owned the &#8220;core&#8221; API."), "&#8220;")
+        self.fails(cfg_with_bullets("Owned the &#x201C;core API."), "&#x201C;")
+
+    def test_entity_in_a_company_name_fails(self):
+        self.fails(dict(CFG, experience=[dict(ROLE, company="AT&amp;T")]),
+                   "cv.sections.Experience[0].company")
+
+    def test_company_name_with_a_stray_semicolon_fails(self):
+        self.fails(dict(CFG, experience=[dict(ROLE, company="Acme Corp;")]),
+                   "Acme Corp;", 'stray ";"')
+
+    def test_project_name_with_a_stray_semicolon_fails(self):
+        cfg = dict(CFG, sections=["projects"],
+                   projects=[{"name": "ledger;", "url": "https://e.com",
+                              "tech": "Go", "bullets": ["Built it."]}])
+        self.fails(cfg, 'stray ";"')
+
+    def test_plain_ampersand_and_inner_semicolon_pass(self):
+        generate.to_rendercv(dict(
+            CFG, experience=[dict(ROLE, company="Procter & Gamble",
+                                  bullets=["Owned R&D tooling; cut build time 30%.",
+                                           "Owned the P&L; grew revenue 20%.",
+                                           "Led R&D; shipped 3 products."])]),
+            {})
+
+
 class Merge(unittest.TestCase):
     def test_variant_headline_replaces_the_profile_headline(self):
         merged = generate.merge(CFG, {"headline": "Social Media Manager | Reels"})

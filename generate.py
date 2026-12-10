@@ -24,6 +24,7 @@ Design contract (per client, under clients/<client>/):
 """
 import argparse
 import copy
+import html.entities
 import os
 import re
 import unicodedata
@@ -401,6 +402,92 @@ def _check_highlights(sections: dict[str, Any]) -> None:
         "and the ATS Markdown.\nUse a comma, a semicolon, or a rewrite:\n" + listing)
 
 
+# The CV voice (owner rule, 2026-11-27): implied first person, an action verb
+# plus the result, no "so that" explanation, no hedging. Chat style reaches a
+# drafted CV unless the build refuses it, and forbidden_claims.yml cannot carry
+# these: its match runs inside longer words by design, so "my" there would hit
+# "economy". These patterns match whole words only. Mixed tense inside a past
+# role is not here: no regex reads it reliably, so it stays a review item.
+_PRONOUN = re.compile(
+    # "I" alone or contracted ("I'm"), not inside "I/O", "D&I" or "I-9";
+    # me/my/mine/myself in lower or title case, so an all-caps abbreviation
+    # ("ME") is left alone.
+    r"(?<![\w/&])I(?![\w/&-])|\b[Mm](?:e|y|ine|yself)\b")
+_SO_CLAUSE = re.compile(r"\bso\s+that\b|,\s*so\s", re.I)
+HEDGES = ("prototype only", "not used in production", "tried", "experimented")
+_HEDGE = re.compile(
+    r"\b(?:" + "|".join(r"\s+".join(map(re.escape, h.split())) for h in HEDGES)
+    + r")\b", re.I)
+VOICE_RULES = (
+    (_PRONOUN, "first-person pronoun"),
+    (_SO_CLAUSE, '"so" explanation clause'),
+    (_HEDGE, "hedge phrase"),
+)
+
+
+def _prose(sections: dict[str, Any]) -> Iterator[tuple[str, str]]:
+    """(section title, text) for the summary and every bullet: the CV's prose."""
+    for title, entries in sections.items():
+        for entry in entries:
+            if isinstance(entry, str):
+                yield title, entry
+            elif isinstance(entry, dict):
+                for h in entry.get("highlights", []):
+                    if isinstance(h, str):
+                        yield title, h
+
+
+def _check_voice(sections: dict[str, Any]) -> None:
+    bad = []
+    for title, text in _prose(sections):
+        found = [f"{why} {m.group(0).strip()!r}" for rx, why in VOICE_RULES
+                 for m in rx.finditer(text)]
+        if found:
+            bad.append((title, text, found))
+    if not bad:
+        return
+    listing = "\n".join(f"  [{title}] {text}\n      {', '.join(found)}"
+                        for title, text, found in bad)
+    raise SystemExit(
+        f"{len(bad)} line(s) (bullet or summary) break the CV voice: implied first "
+        'person, an action verb plus the result, no "so"/"so that" explanation, '
+        "no hedging.\nRewrite the line; leave a hedged fact out or state what it "
+        "was used for:\n" + listing)
+
+
+# A name pasted from a web page carries its HTML escaping: "AT&amp;T", or a
+# company name with the entity's trailing ";" left behind. Both reach the PDF.
+_ENTITY = re.compile(r"&(?:([A-Za-z][A-Za-z0-9]*)|#[0-9]+|#[xX][0-9A-Fa-f]+);")
+NAME_FIELDS = ("name", "company", "position", "institution", "area", "degree")
+
+
+def _entities(text: str) -> list[str]:
+    """HTML entities in `text`; "P&L;" is an abbreviation, not an entity."""
+    return [m.group(0) for m in _ENTITY.finditer(text)
+            if m.group(1) is None or m.group(1) + ";" in html.entities.html5]
+
+
+def _check_entities(cv: dict[str, Any]) -> None:
+    bad = [(path, text, "HTML entity " + ", ".join(_entities(text)))
+           for path, text in _strings(cv) if _entities(text)]
+    names = [(path, text) for path, text in _strings(cv)
+             if path == "cv.name" or (path.startswith("cv.sections.")
+                                      and path.rsplit(".", 1)[-1] in NAME_FIELDS)]
+    for path, text in names:
+        # A project name renders as "[**name**](url) | tech"; read the name.
+        m = re.match(r"\[\*\*(.*?)\*\*\]", text)
+        if (m.group(1) if m else text).rstrip().endswith(";") \
+                and not _entities(text):
+            bad.append((path, text, 'name ends in a stray ";"'))
+    if not bad:
+        return
+    listing = "\n".join(f"  [{path}] {text}\n      {why}" for path, text, why in bad)
+    raise SystemExit(
+        f"{len(bad)} field(s) carry HTML escaping left over from a paste. Write "
+        'the character itself ("&", not "&amp;") and drop the stray ";":\n'
+        + listing)
+
+
 # RenderCV's Markdown header template renders phone, email, location, website and
 # social_networks, and nothing else: a custom_connection (our labelled link, e.g.
 # a short "LinkedIn" over a long profile URL) reaches the PDF but never the .md,
@@ -469,6 +556,8 @@ def to_rendercv(cfg: dict[str, Any], design: dict[str, Any],
     cv = _fold_unicode(cv)
     _check_confusables(cv)
     _check_highlights(cv["sections"])
+    _check_voice(cv["sections"])
+    _check_entities(cv)
     _check_forbidden(cv, forbidden)
     return {"cv": cv, "design": design, "locale": {"language": "english"}}
 

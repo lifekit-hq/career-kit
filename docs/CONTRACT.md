@@ -20,7 +20,7 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   | `linkedin` | `capture`, `diff`, `audit`, `jd`, `keywords`, `benchmark` | - |
   | `apply` | `add`, `list`, `set`, `followup`, `refer`, `outcome`, `referrals`, `week` | - |
   | `jd` | `add` | - |
-  | `portfolio` | - | (lane reserved) |
+  | `portfolio` | - | (lane reserved: built when a client's case pulls it, per #27) |
   | `strategy` | - | (lane reserved) |
 
 - `career doctor` is the one command outside the lane grammar: it reports what
@@ -37,13 +37,18 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   is set (it must be an existing directory: a bad value is a usage error, never
   created), else under the checkout. Setting it is how the private tree stays
   out of the repo with no symlinks.
-- **jd add** - `jd add <url|file>` writes the same `kind: job` snapshot as
-  `linkedin jd`, from a public Ashby, Greenhouse or Lever posting URL (their
-  public JSON APIs, no login, no browser) or from a local text/HTML file given
-  `--company` and `--title`. Read-only. The vacancy id is `ashby-<id8>`,
+- **jd add** - `jd add <url|file>` writes a `kind: job` snapshot that every
+  job-snapshot reader takes the way it takes one from `linkedin jd` (a
+  `job.json` with the vacancy id, company, title and description), from a
+  public Ashby, Greenhouse or Lever posting URL (their public JSON APIs, no
+  login, no browser) or from a local text/HTML file given `--company` and
+  `--title`. Read-only. Its manifest differs from the scraper's in two fields:
+  `tool` is `career-jd-add` (the scraper's is `li-scrape`), and `pages` is
+  `["raw/job.txt"]`, a path under the snapshot (the scraper lists the bare
+  `.txt` file names in `raw/`). The vacancy id is `ashby-<id8>`,
   `lever-<id8>`, or Greenhouse's numeric id; a file has none unless `--id`.
-- **built CV** - a verb that compares against the CV text (`cv letter`,
-  `cv ats`, `cv match`, `linkedin keywords`) needs the variant built first and
+- **built CV** - a verb that reads the CV text (`cv ats`, `cv match`,
+  `cv letter`, `cv prep`, `linkedin keywords`) needs the variant built first and
   exits 1 naming the missing `build/<client>/<variant>` when it is not.
 - **version** - `cv version <variant> <jd-snapshot>` builds the variant and
   freezes the cut as `clients/<c>/applications/<company>/<vacancy-id>-<title>/v<N>/`
@@ -83,7 +88,7 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   normalised title already sit in the ledger under another id succeeds with a
   `warnings` entry naming that row; only a human can say they are one job.
 - **application id** - a ledger row (`apply` lane) is keyed by the posting's
-  own vacancy id, read from the capture (`jobId`); a capture without one needs
+  own vacancy id, read from the job snapshot (`jobId`); a snapshot without one needs
   an explicit `--id`, and the same id twice is a usage error unless `--reapply`
   (which suffixes it). The tool never mints an id of its own.
 - **referral** - `apply refer <company> [--id <vacancy-id>] [--via <name>]
@@ -135,15 +140,21 @@ one JSON object to stdout:
 
 ## Data layout the commands own
 
-- `clients/<client>/captures/<ISO-8601-UTC>/` - one **snapshot** per capture:
-  the scraper's output plus a `manifest.json` (`target`, `captured_at`,
+- `clients/<client>/captures/<ISO-8601-UTC>/` - one **snapshot** each time a
+  profile or posting is captured: the capturing tool's output plus a `manifest.json` (`target`, `captured_at`,
   `tool`, `kind`, `pages`). `kind` is `profile` or `job` (absent reads as
-  `profile`); default snapshot resolution filters by kind, so job captures
+  `profile`); default snapshot resolution filters by kind, so job snapshots
   never pollute profile diffs/audits. Snapshots are immutable evidence:
   append-only, never edited, never committed (the whole `clients/` tree is
   gitignored).
-- Legacy flat captures are wrapped as a dated snapshot with
+- A legacy flat capture directory is wrapped as a dated snapshot with
   `"legacy": true` in the manifest; readers must accept both layouts.
+- `clients/<client>/applications.yml` - the application ledger (`apply`
+  lane): one row per posting, keyed by its vacancy id.
+- `clients/<client>/applications/<company>/<vacancy-id>-<title>/` - one folder
+  per posting: `VERSIONS.md` (one row per cut, with its verdict), a letter per
+  cut (`letter-v<N>.md`), and the immutable `v<N>/` cuts `cv version` freezes (fabricated layout:
+  `examples/applications/`).
 - `build/<client>/<variant>/` - CV lane output (generated, disposable).
 
 ## Hard rules

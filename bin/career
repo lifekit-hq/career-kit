@@ -7,7 +7,7 @@
 #   career cv version <variant> <jd-snapshot> [--id X]  build + freeze an immutable v<N> of an application
 #   career cv verdict v<N> <rejected|submittable|confirm> [--jd S|--app P] [--note T]  record the review verdict in VERSIONS.md and REVIEW.md
 #   career cv prep <jd-snapshot> [variant] [--version vN]  interview-prep pack: stories, gaps, questions
-#   career apply add|list|set|followup [...]  application ledger
+#   career apply add|list|set|followup [...]  application ledger; followup: what is due to chase
 #   career apply refer|outcome|referrals [...]  referrals asked, in the same ledger
 #   career apply week [--on DATE]             the weekly number: applications sent + referrals asked
 #   career doctor                             preflight: what is missing before a verb needs it
@@ -17,6 +17,7 @@
 #   career linkedin audit [snapshot]          rubric-score a snapshot (default: latest)
 #   career linkedin jd <jobs-url|job-id>      snapshot a job post into the store
 #   career linkedin keywords [variant] [--job <snapshot>]  JD keyword corpus vs the CV text
+#   career linkedin benchmark <snapshot-dir>...  target model from reference-profile snapshots
 #   career jd add <url|file>                  snapshot a public Ashby/Greenhouse/Lever posting (no login)
 #
 # Global flags (anywhere on the line): -c|--client <name>, --json

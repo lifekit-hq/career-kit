@@ -1,4 +1,4 @@
-<!-- Cover letter aligned to the latest version. Fabricated. -->
+<!-- Cover letter for cut v1, read by the same reviews as v1/. Fabricated. -->
 
 Dear Hiring Team,
 

@@ -5,7 +5,7 @@ the **content** is not. This file is the contract (mirrors lifekit-stack).
 
 ## Never commit
 - `clients/` — the entire tree. career-kit is a multi-client workbench; each
-  person lives under `clients/<name>/`. This holds:
+  client lives under `clients/<name>/`. This holds:
   - `profile.yml` — real personal facts (name, phone, email, employers, dates).
   - `variants/*.yml` — per-role framing that reveals job-search targeting
     (which company, which role, tailored prose).

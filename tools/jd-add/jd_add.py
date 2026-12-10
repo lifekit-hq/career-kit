@@ -14,9 +14,10 @@ posting on one of them is fetched from there:
 A local text (or .html) file is wrapped as a snapshot too, for a posting that is
 on none of those: it needs --company and --title, since a file does not say.
 
-The result is the same `li-scrape-job/1` snapshot `linkedin jd` writes
-(captures/<ISO>/ with job.json, raw/job.txt and a kind: job manifest), so
-`cv letter`, `cv version`, `apply add` and `linkedin keywords` take it unchanged.
+The result is a kind: job snapshot (captures/<ISO>/ with job.json, raw/job.txt
+and a manifest) whose job.json has the same `li-scrape-job/1` schema `linkedin jd`
+writes, so every job-snapshot reader takes it unchanged; only the manifest's
+`tool` and `pages` differ (docs/CONTRACT.md, "jd add").
 A URL snapshot also keeps the API payload as raw/api.json, the evidence the
 parse came from. Stdlib only; read-only; it never logs in or posts anything.
 

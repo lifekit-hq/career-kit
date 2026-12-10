@@ -2,13 +2,13 @@
 
 A multi-client, end-to-end career workbench: research → strategy → optimized
 LinkedIn → ATS-ready CV → application, tracked. YAML is the single source of
-truth for a person's facts; per-role variants control framing;
+truth for a client's facts; per-role variants control framing;
 [RenderCV](https://github.com/rendercv/rendercv) renders ATS-clean PDFs. Part of
 the lifekit ecosystem — a local tool/skill, not a deployed service.
 
 ## Why
 
-Tailoring a CV per role shouldn't mean editing a template. The scaffold (who/
+Tailoring a CV per role shouldn't mean editing a template. The truth (who/
 where/when) never changes; only the framing does. career-kit separates the two,
 and delegates rendering to RenderCV (MIT) instead of a hand-rolled engine:
 
@@ -31,17 +31,18 @@ bin/cv                         back-compat alias for the cv lane
 generate.py                    merge profile+variant -> RenderCV input YAML
 data/design.yaml               shared RenderCV look (committed)
 docs/CONTRACT.md               the contract every verb honors
+docs/COMMANDS.md               the verb reference, and which tool runs each verb
 tools/<verb-family>/           one dir per tool, each with its own tests
 examples/profile.example.yml   the schema, with fabricated data
 .claude/skills/tailor-cv/      the /tailor-cv skill: draft, build, grounding review, credibility review, verdict, freeze
 .claude/hooks/                 PreToolUse/PostToolUse guards for private data and destructive git, Stop runs the diff-scoped tests (.claude/rules/hooks.md)
 
-clients/<client>/              PRIVATE (gitignored) - one dir per person
-  profile.yml                  the scaffold (facts, keyed experience)
+clients/<client>/              PRIVATE (gitignored) - one dir per client
+  profile.yml                  the truth (facts, keyed experience)
   variants/<role>.yml          the framing (select/order/prose overrides)
-  captures/<ISO>/              dated LinkedIn + job-post snapshots
+  captures/<ISO>/              dated profile and job snapshots
   applications.yml             the application ledger
-  applications/<company>/<vacancy-id>-<title>/   one folder per posting: VERSIONS.md, letter, immutable v<N>/ cuts
+  applications/<company>/<vacancy-id>-<title>/   one folder per posting: VERSIONS.md, letter-v<N>.md, immutable v<N>/ cuts
   docs/                        intake, strategy, research
 build/<client>/<variant>/      generated output (gitignored)
 ```
@@ -54,35 +55,38 @@ echo <name> > clients/.default          # or pass -c <name> to every command
 
 bin/career doctor                            # preflight: what's installed, what's missing
 
-bin/career cv build openai                   # merge + render -> build/<client>/openai/..._CV.pdf
-bin/career cv ats   openai                   # the text an ATS parser sees (RenderCV .md)
-bin/career cv match openai jd.txt            # JD keywords missing from the CV
-bin/career cv lint  openai                   # cross-check the CV (that variant) against the LinkedIn snapshot; warns when it is stale
+bin/career cv build acme                     # merge + render -> build/<client>/acme/..._CV.pdf
+bin/career cv ats   acme                     # the text an ATS parser sees (RenderCV .md)
+bin/career cv match acme jd.txt              # JD keywords missing from the CV
+bin/career cv lint  acme                     # cross-check the CV (that variant) against the LinkedIn snapshot; warns when it is stale
 
-bin/career linkedin capture <profile-url>    # snapshot a profile into the capture store
+bin/career linkedin capture <profile-url>    # snapshot a profile into the client's captures/
 bin/career linkedin jd <jobs-url>            # snapshot a job post
 bin/career jd add <ashby|greenhouse|lever-url | file>   # snapshot a public posting: no login, no browser
-bin/career linkedin keywords openai          # JD keyword corpus, marked against the CV (--job <snapshot>: one posting)
+bin/career linkedin keywords acme            # JD keyword corpus, marked against the CV (--job <snapshot>: one posting)
 bin/career linkedin diff                     # compare the two latest snapshots
 bin/career linkedin audit                    # rubric-score the latest profile snapshot
+bin/career linkedin benchmark <snapshot-dir>...   # target model from reference-profile snapshots (ad-hoc out-dirs)
 
-bin/career cv letter <jd-snapshot> openai    # grounded input pack for a cover letter
-bin/career cv version openai <jd-snapshot>   # build + freeze the cut as applications/<company>/<vacancy-id>-<title>/v<N>/
+bin/career cv letter <jd-snapshot> acme      # grounded input pack for a cover letter
+bin/career cv version acme <jd-snapshot>     # build + freeze the cut as applications/<company>/<vacancy-id>-<title>/v<N>/
 bin/career cv verdict v1 submittable         # record the review verdict in VERSIONS.md and REVIEW.md at once (rejected|submittable|confirm)
-bin/career cv prep <jd-snapshot> openai      # interview-prep pack: a story per CV claim, the gaps, questions to ask
-bin/career apply add <jd-snapshot> --variant openai --version v2   # record an application you sent (row id = the posting's vacancy id)
+bin/career cv prep <jd-snapshot> acme        # interview-prep pack: a story per CV claim, the gaps, questions to ask
+bin/career apply add <jd-snapshot> --variant acme --version v2   # record an application you sent (row id = the posting's vacancy id)
 bin/career apply add <jd-snapshot> --status drafted   # prepared, not sent: listed, never chased
+bin/career apply list                        # the ledger, with days quiet and chase count
 bin/career apply set <vacancy-id> --chased   # record a chase against that posting
 bin/career apply followup                    # what's due to chase
 bin/career apply refer <company> --via <name>   # record a referral asked (--id <vacancy-id> for one posting)
 bin/career apply outcome ref-1 referred       # what came of it: asked|referred|declined|no-reply
+bin/career apply referrals                    # the referrals recorded
 bin/career apply week                        # the weekly number: applications sent + referrals asked this ISO week
 ```
 
 Every verb takes `-c <client>` and `--json`. With `--json` it prints exactly one
 envelope object; exit 2 is a usage error, 1 is an operational failure. There is
 no default client fallback — with no `-c` and no `clients/.default`, commands
-refuse rather than guess which person they are building a CV for.
+refuse rather than guess which client they are building a CV for.
 
 To keep the private tree outside the checkout, point `CAREER_KIT_HOME` at a
 directory that holds `clients/` and `build/`; every verb (and `bin/cv`,

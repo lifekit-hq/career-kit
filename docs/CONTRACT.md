@@ -47,22 +47,39 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   `["raw/job.txt"]`, a path under the snapshot (the scraper lists the bare
   `.txt` file names in `raw/`). The vacancy id is `ashby-<id8>`,
   `lever-<id8>`, or Greenhouse's numeric id; a file has none unless `--id`.
+- **job snapshot argument** - every verb that takes a `<jd-snapshot>` (`cv
+  letter`, `cv version`, `cv verdict --jd`, `cv prep`, `apply add`, `linkedin
+  keywords --job`) accepts the path `linkedin jd` printed, a path relative to
+  the client dir, or the bare capture timestamp. One that names none of them
+  is a usage error (exit 2) whose message names every path tried. For every
+  verb except `linkedin keywords --job`, a snapshot with no readable
+  `job.json` (a profile capture, a corrupt file) is a usage error too;
+  `keywords` exits 1 on it. `tools/career-application` is the one place this
+  is decided.
 - **built CV** - a verb that reads the CV text (`cv ats`, `cv match`,
   `cv letter`, `cv prep`, `linkedin keywords`) needs the variant built first and
   exits 1 naming the missing `build/<client>/<variant>` when it is not.
 - **version** - `cv version <variant> <jd-snapshot>` builds the variant and
-  freezes the cut as `clients/<c>/applications/<company>/<vacancy-id>-<title>/v<N>/`
+  freezes the cut as `clients/<c>/applications/<company>/<application-id>-<title>/v<N>/`
   (the variant, the merged RenderCV input, the PDF, the ATS text, and a
   `REVIEW.md` skeleton), appending a row to that application's `VERSIONS.md`.
-  A `v<N>/` is never written twice; a build that is not one page is refused
-  (exit 1). `apply add --version v<N>` records which frozen cut was sent.
+  The application id is the vacancy id. While the posting's latest ledger
+  row is live (drafted, sent, replied, interview), a new cut stays in that
+  row's application folder; once it is closed (rejected, ghosted,
+  withdrawn), a new cut prepares a reapplication and goes under
+  `<vacancy-id>-<n>`, the id `apply add --reapply` will record, so a ledger
+  row and its cut folder always agree. A `v<N>/` is never written twice; a
+  build that is not one page is refused (exit 1). `apply add --version v<N>`
+  records which frozen cut was sent, and refuses (exit 2) a cut that does not
+  exist in that row's application folder.
 - **verdict** - `cv verdict v<N> <rejected|submittable|confirm>` records the
   review's verdict on a frozen cut in both places it lives, the row in
   `VERSIONS.md` and the `Verdict:` line of `v<N>/REVIEW.md`, in one step so
   they cannot disagree (`confirm` is stored as "submittable with
   confirmations"; `--note` writes the confirmations under it). The application
-  is named with `--jd <snapshot>` or `--app <company/vacancy-dir>`, or implied
-  when only one holds that `v<N>`. A later verdict replaces an earlier one;
+  is named with `--jd <snapshot>` (the posting's latest application folder)
+  or `--app <company/application-dir>`, or implied when only one holds that
+  `v<N>`. A later verdict replaces an earlier one;
   nothing else in a frozen `v<N>/` is touched.
 - **prep** - `cv prep <jd-snapshot> [variant]` assembles an interview-prep pack
   and invents nothing: a story per CV claim (the claim verbatim, `[YOU: ...]`
@@ -90,7 +107,10 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
 - **application id** - a ledger row (`apply` lane) is keyed by the posting's
   own vacancy id, read from the job snapshot (`jobId`); a snapshot without one needs
   an explicit `--id`, and the same id twice is a usage error unless `--reapply`
-  (which suffixes it). The tool never mints an id of its own.
+  (which suffixes it). A reapplication follows a closed row: `--reapply` is a
+  usage error while the posting's latest row is open (drafted, sent, replied,
+  interview), naming `career apply set <id> --status ghosted|withdrawn|rejected`.
+  The tool never mints an id of its own.
 - **referral** - `apply refer <company> [--id <vacancy-id>] [--via <name>]
   [--on DATE]` records a referral asked of a person, in the same
   `applications.yml` under `referrals:`, starting at outcome `asked`.
@@ -135,8 +155,8 @@ one JSON object to stdout:
 | Code | Meaning |
 |------|---------|
 | 0 | success |
-| 1 | operational failure (missing snapshot, scraper error, render error) |
-| 2 | usage error (unknown lane/verb, bad arguments, unknown client) |
+| 1 | operational failure (no snapshot captured yet, scraper error, render error) |
+| 2 | usage error (unknown lane/verb, bad arguments, unknown client, a snapshot argument that names no snapshot) |
 
 ## Data layout the commands own
 

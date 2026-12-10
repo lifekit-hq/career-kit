@@ -12,7 +12,7 @@ bin/career cv lint [variant] [-c client]  # cross-check CV vs latest LinkedIn sn
                                           # headline: the role noun (before the first '|') must match;
                                           # a variant may tailor the modifiers after it (warn, not fail)
 bin/career cv letter <jd-snapshot> [variant] [-c client]  # grounded pack for a cover letter (facts, matched JD language, unbacked terms, scaffold)
-bin/career cv version <variant> <jd-snapshot> [--id X] [-c client]  # build + freeze an immutable cut: applications/<company>/<vacancy-id>-<title>/v<N>/
+bin/career cv version <variant> <jd-snapshot> [--id X] [-c client]  # build + freeze an immutable cut: applications/<company>/<application-id>-<title>/v<N>/
                                           # (variant.yml, cv.rendercv.yaml, CV.pdf, CV.md, REVIEW.md skeleton) + a VERSIONS.md row; refuses a 2-page build
 bin/career cv verdict v<N> <rejected|submittable|confirm> [--jd S|--app <company/vacancy-dir>] [--note T] [-c client]
                                           # record the review verdict on a cut in VERSIONS.md and v<N>/REVIEW.md at once
@@ -30,9 +30,9 @@ bin/career jd add <ashby|greenhouse|lever-url | file> [--company X --title Y --l
                                           # job snapshot from a public posting: no login, no browser
 
 bin/career apply add <jd-snapshot> [--variant v] [--version vN] [--id X] [--reapply] [--status drafted|sent] [-c client]
-                                          # record an application (company/role read from the snapshot; --version = the frozen cut sent)
+                                          # record an application (company/role read from the snapshot; --version = the frozen cut sent, refused if that cut was never frozen)
                                           # row id = the posting's vacancy id (jobId); --id when the snapshot has none;
-                                          # the same posting twice is refused unless --reapply (id gets a -2 suffix);
+                                          # the same posting twice is refused unless --reapply (id gets a -2 suffix; refused while the latest row is open);
                                           # --status drafted: prepared, not sent (no dates, never chased)
 bin/career apply list [--status s] [-c client]  # the ledger (+ derived days-quiet / chase count)
 bin/career apply set <vacancy-id> --status drafted|sent|replied|interview|rejected|ghosted|withdrawn [--followup DATE]

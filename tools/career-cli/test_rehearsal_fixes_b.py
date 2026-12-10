@@ -72,6 +72,7 @@ class DraftedAndWithdrawn(Base):
         warnings = self.env(p)["data"]["warnings"]
         self.assertEqual(len(warnings), 1)
         self.assertIn("EX-1", warnings[0])
+        self.home.run("apply", "set", "board-9", "--status", "withdrawn")
         text = self.home.run("apply", "add", snap2, "--reapply")
         self.assertEqual(text.returncode, 0, text.stderr)
         self.assertIn("warning:", text.stdout)

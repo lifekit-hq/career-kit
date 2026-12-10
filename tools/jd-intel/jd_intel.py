@@ -20,6 +20,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "career-application"))
+import career_application                         # noqa: E402
+
 TOKEN = re.compile(r"[a-z][a-z0-9.+/#&'-]{2,}")
 
 # Function words + JD boilerplate that carries no matchable signal.
@@ -158,12 +161,11 @@ def missing_from_cv(job: dict, cv_text: str) -> list:
 
 
 def load_job(snap: Path) -> dict | None:
-    p = snap / "job.json"
-    if not p.is_file():
-        return None
+    """The snapshot's job.json, or None when it is not a job capture: a corpus
+    skips what it cannot read. The reading itself is career_application's."""
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+        return career_application.load_job(snap)
+    except career_application.Usage:
         return None
 
 

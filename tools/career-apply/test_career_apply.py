@@ -38,6 +38,16 @@ class Base(unittest.TestCase):
     def add(self, *extra):
         return self.run_cli("add", str(self.client), str(self.snap), *extra)
 
+    def close(self, row_id, status="ghosted"):
+        self.run_cli("set", str(self.client), row_id, "--status", status)
+
+    def cut(self, version, application_id="4437630034"):
+        """A frozen cut of this posting, where `career cv version` puts it."""
+        d = (self.client / "applications" / "pardgroup"
+             / f"{application_id}-social-media-manager" / version)
+        d.mkdir(parents=True)
+        return d
+
 
 class Add(Base):
     def test_company_and_role_come_from_the_capture_not_by_hand(self):
@@ -70,11 +80,26 @@ class Add(Base):
 
     def test_reapply_records_a_second_row_with_a_suffixed_id(self):
         self.add()
+        self.close("4437630034")
         _, d = self.add("--reapply")
         self.assertEqual(d["added"]["id"], "4437630034-2")
+        self.close("4437630034-2", "rejected")
         _, d = self.add("--reapply")
         self.assertEqual(d["added"]["id"], "4437630034-3")
         self.assertEqual(d["count"], 3)
+
+    def test_reapply_is_refused_while_the_first_application_is_open(self):
+        # A cut taken now still lands in the open application's folder, so a
+        # suffixed row would name a folder no cut is in.
+        self.add()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(buf):
+            code = career_apply.main(["add", str(self.client), str(self.snap), "--reapply"],
+                                     today=TODAY)
+        self.assertEqual(code, 2)
+        self.assertIn("career apply set 4437630034 --status ghosted|withdrawn|rejected",
+                      buf.getvalue())
+        self.assertEqual(self.run_cli("list", str(self.client))[1]["count"], 1)
 
     def test_a_capture_without_a_vacancy_id_requires_an_explicit_id(self):
         # A careers-page snapshot has no jobId; guessing one would be worse
@@ -87,10 +112,29 @@ class Add(Base):
         self.assertEqual(d["added"]["id"], "acme-2026-09")
 
     def test_the_frozen_version_that_was_sent_is_recorded_and_listed(self):
+        self.cut("v2")
         _, d = self.add("--variant", "pardgroup", "--version", "v2")
         self.assertEqual(d["added"]["version"], "v2")
         _, d = self.run_cli("list", str(self.client))
         self.assertEqual(d["applications"][0]["version"], "v2")
+
+    def test_a_version_that_was_never_frozen_for_this_posting_is_refused(self):
+        self.cut("v1")
+        code, _ = self.add("--version", "v2")
+        self.assertEqual(code, 2)
+        code, _ = self.add("--version", "2")
+        self.assertEqual(code, 2)
+        self.assertFalse((self.client / "applications.yml").exists())
+
+    def test_a_reapplication_s_version_is_looked_up_in_its_own_cut_folder(self):
+        self.cut("v1")
+        self.add("--version", "v1")
+        self.close("4437630034", "rejected")
+        code, _ = self.add("--reapply", "--version", "v1")
+        self.assertEqual(code, 2)          # the first application's v1 is not this one's
+        self.cut("v1", "4437630034-2")
+        _, d = self.add("--reapply", "--version", "v1")
+        self.assertEqual(d["added"]["id"], "4437630034-2")
 
     def test_an_explicit_id_wins_over_the_captures(self):
         _, d = self.add("--id", "custom")
@@ -106,6 +150,14 @@ class Add(Base):
         bare.mkdir(parents=True)
         code, _ = self.run_cli("add", str(self.client), str(bare))
         self.assertEqual(code, 2)
+
+    def test_a_job_json_with_no_posting_fields_is_a_usage_error(self):
+        snap = self.client / "captures" / "not-a-posting"
+        snap.mkdir(parents=True)
+        (snap / "job.json").write_text(json.dumps({"unrelated": 1}))
+        code, _ = self.run_cli("add", str(self.client), str(snap), "--id", "x")
+        self.assertEqual(code, 2)
+        self.assertFalse((self.client / "applications.yml").exists())
 
     def test_a_bad_date_is_a_usage_error(self):
         code, _ = self.add("--applied", "19-08-2026")
@@ -174,9 +226,9 @@ class Followup(Base):
 
     def test_most_overdue_first(self):
         self.add("--applied", "2026-08-10")           # followup 08-17
-        self.add("--applied", "2026-08-19", "--reapply")   # followup 08-26
+        self.add("--applied", "2026-08-19", "--id", "board-7")   # followup 08-26
         due = self.due("2026-08-30")["due"]
-        self.assertEqual([a["id"] for a in due], ["4437630034", "4437630034-2"])
+        self.assertEqual([a["id"] for a in due], ["4437630034", "board-7"])
         self.assertGreater(due[0]["days_overdue"], due[1]["days_overdue"])
 
 
@@ -278,6 +330,12 @@ class HandEditedLedger(Base):
     def test_applications_that_is_not_a_list_is_a_usage_error(self):
         self.write("applications: nope\n")
         self.assertEqual(self.run_cli("list", str(self.client))[0], 2)
+
+    def test_a_ledger_that_is_not_valid_yaml_is_a_usage_error(self):
+        self.write("applications:\n- id: [unclosed\n")
+        for verb in ("list", "followup"):
+            self.assertEqual(self.run_cli(verb, str(self.client))[0], 2, msg=verb)
+        self.assertEqual(self.add()[0], 2)
 
     def test_an_entry_that_is_not_a_mapping_is_a_usage_error(self):
         self.write("applications:\n- just a string\n")
@@ -426,6 +484,7 @@ class SameRoleUnderAnotherId(Base):
 
     def test_a_deliberate_reapply_to_the_same_posting_does_not_warn(self):
         self.add()
+        self.close("4437630034")
         _, d = self.add("--reapply")
         self.assertEqual(d["warnings"], [])
 
@@ -529,7 +588,7 @@ class Week(Base):
 
     def test_sent_applications_and_asked_referrals_count_by_their_date(self):
         self.add("--applied", "2026-08-17")               # Monday: in
-        self.add("--reapply", "--applied", "2026-08-16")  # Sunday before: out
+        self.add("--id", "board-7", "--applied", "2026-08-16")  # Sunday before: out
         self.run_cli("refer", str(self.client), "Example Corp", "--on", "2026-08-23")
         self.run_cli("refer", str(self.client), "Other Corp", "--on", "2026-08-24")
         d = self.week()

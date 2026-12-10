@@ -42,7 +42,7 @@ clients/<client>/              PRIVATE (gitignored) - one dir per client
   variants/<role>.yml          the framing (select/order/prose overrides)
   captures/<ISO>/              dated profile and job snapshots
   applications.yml             the application ledger
-  applications/<company>/<vacancy-id>-<title>/   one folder per posting: VERSIONS.md, letter-v<N>.md, immutable v<N>/ cuts
+  applications/<company>/<application-id>-<title>/   one folder per application (vacancy id, -<n> on a reapply): VERSIONS.md, letter-v<N>.md, immutable v<N>/ cuts
   docs/                        intake, strategy, research
 build/<client>/<variant>/      generated output (gitignored)
 ```
@@ -69,7 +69,7 @@ bin/career linkedin audit                    # rubric-score the latest profile s
 bin/career linkedin benchmark <snapshot-dir>...   # target model from reference-profile snapshots (ad-hoc out-dirs)
 
 bin/career cv letter <jd-snapshot> acme      # grounded input pack for a cover letter
-bin/career cv version acme <jd-snapshot>     # build + freeze the cut as applications/<company>/<vacancy-id>-<title>/v<N>/
+bin/career cv version acme <jd-snapshot>     # build + freeze the cut as applications/<company>/<application-id>-<title>/v<N>/
 bin/career cv verdict v1 submittable         # record the review verdict in VERSIONS.md and REVIEW.md at once (rejected|submittable|confirm)
 bin/career cv prep <jd-snapshot> acme        # interview-prep pack: a story per CV claim, the gaps, questions to ask
 bin/career apply add <jd-snapshot> --variant acme --version v2   # record an application you sent (row id = the posting's vacancy id)

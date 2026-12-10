@@ -29,7 +29,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools" / "jd-intel"))
+sys.path.insert(0, str(ROOT / "tools" / "career-application"))
 
+import career_application as ca                    # noqa: E402
 import generate                                    # noqa: E402
 import jd_intel                                    # noqa: E402
 
@@ -57,8 +59,7 @@ BOILERPLATE = {
 }
 
 
-class Usage(Exception):
-    """Bad arguments - exit 2."""
+Usage = ca.Usage                                   # bad arguments - exit 2
 
 
 def merged_cv(profile_path: Path, variant_path=None) -> dict:
@@ -145,16 +146,8 @@ def scaffold(cfg: dict, job: dict, sig: dict) -> str:
 
 
 def build(profile_path: Path, snap: Path, variant_path=None, cv_md=None) -> dict:
-    # Same forms `career apply add` accepts: the path `linkedin jd` printed, one
-    # relative to the client dir, or the bare capture timestamp. Two verbs that
-    # take the same argument should not disagree about what it may look like.
-    client_dir = profile_path.parent
-    snap = next((c for c in (snap, client_dir / snap, client_dir / "captures" / snap)
-                 if c.is_dir()), snap)
-    job = jd_intel.load_job(snap)
-    if not job:
-        raise Usage(f"{snap} has no readable job.json - is it a job capture? "
-                    "(career linkedin jd <url>)")
+    # The snapshot argument means what it means for every verb that takes one.
+    job = ca.load_job(ca.resolve_snapshot(profile_path.parent, snap))
     cfg = merged_cv(profile_path, variant_path)
     sig = signals(job, cv_text(cfg, cv_md))
     pack = {

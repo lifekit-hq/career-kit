@@ -217,17 +217,16 @@ class Downstream(Base):
         snap = Path(out["snapshot"])
         import sys
         root = Path(__file__).resolve().parents[2]
-        for tool in ("career-letter", "career-apply", "career-version", "jd-intel"):
+        for tool in ("career-application", "jd-intel"):
             sys.path.insert(0, str(root / "tools" / tool))
-        import career_apply
-        import career_version
+        import career_application as ca
         import jd_intel
         job = jd_intel.load_job(snap)
         self.assertEqual(job["title"], "Platform Engineer")
-        self.assertEqual(career_apply.read_job(snap)["jobId"], "ashby-c3f1a9b2")
-        self.assertEqual(career_version.read_job(snap)["company"], "Example Corp")
-        app = career_version.application_dir(Path(self.tmp.name), job, None)
-        self.assertEqual(app.name, "ashby-c3f1a9b2-platform-engineer")
+        self.assertEqual(ca.load_job(snap)["company"], "Example Corp")
+        self.assertEqual(ca.vacancy_id(job, None), "ashby-c3f1a9b2")
+        app = ca.Application.of(Path(self.tmp.name), job, ca.vacancy_id(job, None))
+        self.assertEqual(app.path.name, "ashby-c3f1a9b2-platform-engineer")
 
 
 if __name__ == "__main__":

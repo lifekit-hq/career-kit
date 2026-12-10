@@ -81,6 +81,7 @@ bin/career apply refer <company> --via <name>   # record a referral asked (--id 
 bin/career apply outcome ref-1 referred       # what came of it: asked|referred|declined|no-reply
 bin/career apply referrals                    # the referrals recorded
 bin/career apply week                        # the weekly number: applications sent + referrals asked this ISO week
+bin/career apply review                      # response rate by variant and by the sent cut's keyword coverage (counts only below 15 sent)
 ```
 
 Every verb takes `-c <client>` and `--json`. With `--json` it prints exactly one

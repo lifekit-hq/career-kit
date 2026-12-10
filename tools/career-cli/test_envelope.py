@@ -52,6 +52,7 @@ VERBS = [
     ("apply", "outcome", ["ref-1", "referred"]),
     ("apply", "referrals", []),
     ("apply", "week", []),
+    ("apply", "review", []),
     ("jd", "add", ["captures/nope"]),
 ]
 
@@ -268,6 +269,18 @@ class ApplyLaneReferralsAndWeek(HomeCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(env["data"]["week"], "2026-W50")
         self.assertEqual(env["data"]["count"], {"sent": 1, "referrals": 1, "total": 2})
+
+    def test_review_gives_counts_only_under_the_threshold(self):
+        # #28: one sent row is far below the threshold, so the envelope
+        # carries the counts and a null rate, never a rate over one row.
+        snap = self.home.snapshot()
+        self.home.run("apply", "add", str(snap), "--json")
+        p = self.home.run("apply", "review", "--json")
+        env = envelope(self, p, "apply", "review")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual((env["data"]["sent"], env["data"]["rates"]), (1, False))
+        self.assertIsNone(env["data"]["response_rate"])
+        self.assertIn("too small", env["data"]["note"])
 
     def test_bad_arguments_are_usage_errors_with_the_tools_message(self):
         for args, needle in ((("outcome", "ref-9", "referred"), "ref-9"),

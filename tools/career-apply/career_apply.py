@@ -8,6 +8,7 @@
     python3 career_apply.py outcome <client-dir> <ref-id> <asked|referred|declined|no-reply> [--on DATE]
     python3 career_apply.py referrals <client-dir> [--json]
     python3 career_apply.py week <client-dir> [--on DATE] [--json]
+    python3 career_apply.py review <client-dir> [--json]
 
 A hunt without a ledger loses the thread: which variant went where, on what
 date, and what came back. The store is `<client-dir>/applications.yml`, private
@@ -34,6 +35,14 @@ clients/.
 `applied` date, the date `add` or `set --status sent` stamps when a row goes
 out) and the referrals asked (their `asked` date).
 
+`review` turns tailoring from taste into evidence: every row at `sent` or later
+is joined to the frozen cut it names (`--version`) and that cut's keyword
+coverage of its own job snapshot, the requirement terms `cv prep` reads, and
+the response rate (rows at `replied` or `interview` over rows sent) is
+reported by variant and by coverage band. Below MIN_ROWS_FOR_RATES rows it
+gives the counts only: a rate over a handful of rows is noise that reads like a
+finding. It only reads; nothing it computes is written back.
+
 Exit codes: 0 = ok, 1 = operational failure, 2 = usage error.
 """
 import argparse
@@ -45,8 +54,12 @@ from pathlib import Path
 
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "career-application"))
+TOOLS = Path(__file__).resolve().parents[1]
+for _sub in ("career-application", "jd-intel"):
+    sys.path.insert(0, str(TOOLS / _sub))
+
 import career_application as ca                  # noqa: E402
+import jd_intel                                    # noqa: E402
 
 SCHEMA = "career-apply/1"
 LEDGER = "applications.yml"
@@ -70,6 +83,19 @@ FOLLOWUP_DAYS = 7
 # What came of a referral request. `asked` is where every one starts; the rest
 # are what the person did: referred us, said no, or never answered.
 OUTCOMES = ("asked", "referred", "declined", "no-reply")
+
+# `review`: a row counts as sent once it is past `drafted`, and as answered at
+# `replied` or `interview`. A rejection is not counted as a response: the rate
+# is meant to say which cuts open doors, and a rejection closes one.
+SENT_STATUSES = tuple(s for s in STATUSES if s != "drafted")
+RESPONDED_STATUSES = ("replied", "interview")
+# Below this many sent rows a rate is noise; `review` reports counts only.
+MIN_ROWS_FOR_RATES = 15
+# Lower bound of each coverage band, highest first; a cut falls in the first
+# band whose bound it reaches. Rows whose coverage cannot be read go to NO_CUT.
+COVERAGE_BANDS = ((0.75, "75-100%"), (0.50, "50-74%"), (0.25, "25-49%"),
+                  (0.0, "0-24%"))
+NO_CUT = "no cut"
 
 
 # Bad arguments - exit 2, per docs/CONTRACT.md. One class for every verb on the
@@ -398,6 +424,96 @@ def cmd_week(args) -> dict:
                       "total": len(sent) + len(asked)}}
 
 
+def cut_coverage(client_dir: Path, entry: dict) -> dict:
+    """The cut a row names and how much of its posting's requirement terms
+    (jd_intel.requirement_tokens, the terms `cv prep` reads) its ATS text
+    carries. Whatever is missing is said in `reason` instead of guessed: a row
+    with no --version, a snapshot that is gone, a cut never frozen."""
+    out = {"cut": None, "terms": None, "covered": None, "coverage": None,
+           "reason": None}
+    version = entry.get("version")
+    if not version:
+        out["reason"] = "no cut recorded (apply add --version)"
+        return out
+    jd = entry.get("jd")
+    snap = Path(str(jd)) if jd else None
+    if snap is not None and not snap.is_absolute():
+        snap = client_dir / snap
+    job = jd_intel.load_job(snap) if snap is not None and snap.is_dir() else None
+    if not job:
+        out["reason"] = f"job snapshot unreadable: {jd or '(none)'}"
+        return out
+    # The row's id is its application id, so its cut sits in that folder (the
+    # one `apply add --version` checked).
+    try:
+        md = (ca.Application.of(client_dir, job, str(entry.get("id") or ""))
+              .cut(str(version)) / "CV.md")
+    except Usage:
+        md = None
+    if md is None or not md.is_file():
+        out["reason"] = f"cut {version} not found (career cv version)"
+        return out
+    out["cut"] = ca.client_relative(client_dir, md.parent)
+    terms = set(jd_intel.requirement_tokens(job))
+    if not terms:
+        out["reason"] = "the posting has no requirement terms"
+        return out
+    missing = set(jd_intel.missing_from_cv(job, md.read_text(encoding="utf-8")))
+    out["terms"], out["covered"] = len(terms), len(terms - missing)
+    out["coverage"] = round(out["covered"] / out["terms"], 3)
+    return out
+
+
+def band(coverage) -> str:
+    if coverage is None:
+        return NO_CUT
+    return next(label for floor, label in COVERAGE_BANDS if coverage >= floor)
+
+
+def cmd_review(args) -> dict:
+    """Response rate by variant and by coverage band, over every row that went
+    out. Reads the ledger, the cuts and the snapshots; writes nothing."""
+    client_dir = Path(args.client_dir)
+    rows = []
+    for a in load(client_dir)["applications"]:
+        if a.get("status") not in SENT_STATUSES:
+            continue
+        rows.append({"id": a.get("id"), "company": a.get("company"),
+                     "role": a.get("role"), "variant": a.get("variant"),
+                     "version": a.get("version"), "status": a.get("status"),
+                     "responded": a.get("status") in RESPONDED_STATUSES,
+                     **cut_coverage(client_dir, a)})
+    for r in rows:
+        r["band"] = band(r["coverage"])
+    rates = len(rows) >= MIN_ROWS_FOR_RATES
+
+    def group(key, order) -> list:
+        out = []
+        for name in order:
+            members = [r for r in rows if key(r) == name]
+            if not members:
+                continue
+            n, hit = len(members), sum(r["responded"] for r in members)
+            out.append({"name": name, "sent": n, "responded": hit,
+                        "response_rate": round(hit / n, 3) if rates else None})
+        return out
+
+    variants = sorted({r["variant"] or "(none)" for r in rows})
+    bands = [label for _, label in COVERAGE_BANDS] + [NO_CUT]
+    responded = sum(r["responded"] for r in rows)
+    return {
+        "sent": len(rows), "responded": responded,
+        "response_rate": (round(responded / len(rows), 3) if rates else None),
+        "threshold": MIN_ROWS_FOR_RATES, "rates": rates,
+        "note": (None if rates else
+                 f"{len(rows)} row(s) sent, fewer than {MIN_ROWS_FOR_RATES}: "
+                 "the sample is too small for rates, so only counts are given"),
+        "by_variant": group(lambda r: r["variant"] or "(none)", variants),
+        "by_coverage": group(lambda r: r["band"], bands),
+        "rows": rows,
+    }
+
+
 def _ref_line(r: dict) -> str:
     return (f"  {r['id']}  {r.get('outcome') or '':<8} {r.get('asked') or '-':<11} "
             f"{r.get('company') or '?'}"
@@ -429,6 +545,8 @@ def render(verb: str, data: dict) -> str:
                 f"{(a.get('role') or '?')}" for a in data["sent"]]
         out += [_ref_line(r) for r in data["referrals"]]
         return "\n".join(out)
+    if verb == "review":
+        return render_review(data)
     if verb == "add":
         e = data["added"]
         when = (f"applied {e['applied']} · follow up {e['followup']}"
@@ -462,6 +580,32 @@ def render(verb: str, data: dict) -> str:
             + (f" · chased x{a['chases']}" if a.get("chases") else "")
             for a in apps]
     return f"{len(apps)} application(s):\n" + "\n".join(rows)
+
+
+def render_review(data: dict) -> str:
+    def line(g: dict) -> str:
+        rate = (f"  {g['response_rate'] * 100:.0f}%"
+                if g["response_rate"] is not None else "")
+        return f"  {g['name']:<20} {g['responded']:>3} of {g['sent']:<3} answered{rate}"
+
+    head = (f"{data['sent']} application(s) sent, {data['responded']} answered "
+            "(replied or interview)")
+    if data["rates"]:
+        head += f": response rate {data['response_rate'] * 100:.0f}%"
+    out = [head]
+    if data["note"]:
+        out.append(f"  {data['note']}")
+    out += ["", "by variant:"] + [line(g) for g in data["by_variant"]]
+    out += ["", "by coverage of the posting's requirement terms:"]
+    out += [line(g) for g in data["by_coverage"]]
+    if data["rows"]:
+        out += ["", "rows:"]
+        for r in data["rows"]:
+            cov = (f"{r['covered']}/{r['terms']} terms ({r['coverage'] * 100:.0f}%)"
+                   if r["coverage"] is not None else r["reason"])
+            out.append(f"  {r['id']}  {r['status']:<9} {r['variant'] or '(none)'}"
+                       f" {r['version'] or ''}  {cov}")
+    return "\n".join(out)
 
 
 def main(argv=None, today=None):
@@ -516,6 +660,9 @@ def main(argv=None, today=None):
     w = sub.add_parser("week", parents=[common]); w.set_defaults(fn=cmd_week)
     w.add_argument("client_dir")
     w.add_argument("--on", help="any date in the ISO week to count (default: today)")
+
+    rv = sub.add_parser("review", parents=[common]); rv.set_defaults(fn=cmd_review)
+    rv.add_argument("client_dir")
 
     args = ap.parse_args(argv)
     args.today = today or date.today().isoformat()

@@ -10,6 +10,7 @@
 #   career apply add|list|set|followup [...]  application ledger; followup: what is due to chase
 #   career apply refer|outcome|referrals [...]  referrals asked, in the same ledger
 #   career apply week [--on DATE]             the weekly number: applications sent + referrals asked
+#   career apply review                       response rate by variant and by the cut's keyword coverage
 #   career doctor                             preflight: what is missing before a verb needs it
 #   career cv lint [variant]                  cross-check CV vs latest LinkedIn snapshot
 #   career linkedin capture <url|public-id>   snapshot a profile into the store
@@ -367,7 +368,7 @@ case "$lane" in
   apply)
     require_client_dir
     case "$verb" in
-      add|list|set|followup|refer|outcome|referrals|week) ;;
+      add|list|set|followup|refer|outcome|referrals|week|review) ;;
       *) usage ;;
     esac
     shift 2 || true

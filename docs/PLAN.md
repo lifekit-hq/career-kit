@@ -19,11 +19,17 @@ The harness is measured by `docs/harness/scorecard.html` (refresh command on the
 
 ## Milestones
 
-- **M1 (in progress)**: executor contract + `bin/career` skeleton, dated
-  capture store, `linkedin diff` (issues #1-#3).
-- **M2**: LinkedIn analysis verbs - `audit`, `jd` intel, scraper hardening
-  (issues #4-#6).
-- **M3**: `benchmark`, `career lint` cross-artifact consistency (issues #7-#8).
+Named for the outcome, never a date (`docs/ENGINE.md`, Conventions); each
+one's work is its GitHub issues. The milestones before these (executor
+contract, snapshot store, the LinkedIn analysis verbs, cross-artifact lint:
+issues #1-#8) shipped; their record is git history.
+
+- **M1 - Ready to start applying** (the January start of the 90-day goal): a
+  ranked list of captured target postings (#68), the baseline CV re-cut and
+  submittable (#69), tailor-cv stopping on one fact-gap list and writing in
+  the agreed voice (#70), a build that fails on voice-rule breaks (#71), and
+  referrals plus the weekly applications-and-referrals number in the ledger
+  (#72).
 
 ## Out of scope
 

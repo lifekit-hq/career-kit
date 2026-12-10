@@ -11,7 +11,7 @@ description: >-
 # tailor-cv
 
 Orchestrates the career-kit loop: JD + facts → draft → build → grounding review →
-credibility review → verdict → frozen version. The tool lives at
+credibility review → verdict → frozen cut. The tool lives at
 `~/projects/career-kit`. **Edit data, never the template.** The same stages run
 for every cut, and the verdict is written down before the client reads the PDF,
 so the output is expected rather than hoped for.
@@ -24,14 +24,16 @@ private: never name a client in a file that gets committed.
 ## Inputs
 - A target: company + role, and ideally the JD text (save it to a file for `match`).
 - Ground truth (the honest-framing constraints — read BEFORE drafting):
-  - **The vault-backed client**: `~/memory/domains/career.md` (targets, and the
-    hard list of what NOT to claim), plus `identity.md` and `engineering.md`.
-    **Read career.md first** - it names the specific employers and technologies
-    that must not be reframed, because that is exactly the fabrication a work
-    trial exposes. Those constraints live in the vault, never here: this file is
-    committed to a public repo.
-  - **Every client**: `clients/<client>/docs/` (intake.md, strategy.md) and their
-    `captures/` (scraped LinkedIn). Never claim beyond what those support.
+  - **For every client**: `clients/<client>/docs/` (intake.md, strategy.md) and
+    their profile and job snapshots under `captures/`. Never claim beyond what
+    those support.
+  - **When the client is the owner of the vault**, their constraints also live
+    there: `~/memory/domains/career.md` (targets, and the hard list of what NOT to
+    claim), plus `identity.md` and `engineering.md`. **Read career.md first** -
+    it names the specific employers and technologies that must not be
+    reframed, because that is exactly the fabrication a work trial exposes.
+    Those constraints live in the vault, never here: this file is committed to
+    a public repo.
 
 ## Steps
 1. **Read the client's ground truth** for constraints and honest framing. Confirm
@@ -49,7 +51,7 @@ private: never name a client in a file that gets committed.
    - `headline`, `summary` — rewritten for the role (prose lives in the variant).
    - `experience_order` — select/order roles by key; drop irrelevant ones.
    - `experience_overrides.<key>.bullets` — restate bullets toward the JD, staying
-     truthful to what the person actually did.
+     truthful to what the client actually did.
    - `sections` — e.g. add `projects` when side-project depth is the leverage.
    - `skills` — regroup/emphasize to hit JD keywords honestly.
 
@@ -76,8 +78,8 @@ private: never name a client in a file that gets committed.
    an ATS sees) and, with the JD saved, `bin/career cv match <name> jd.txt -c <client>`
    (missing keywords → address only if truthful, and prefer the JD's **exact term**
    over a synonym wherever it truthfully applies, in skill groups and headline too -
-   ATS matching is literal, "MLOps" outperforms a paraphrase). When the JD came from
-   a capture, `bin/career linkedin keywords <name> -c <client>` is richer.
+   ATS matching is literal, "MLOps" outperforms a paraphrase). When the JD is a job
+   snapshot, `bin/career linkedin keywords <name> --job <jd-snapshot> -c <client>` is richer.
    **Coverage is allowed to drop** when step 8 demands it: a term that only fits
    as a costume is not a match.
 6. **Consistency-check**: `bin/career cv lint <name> -c <client>` cross-checks the CV
@@ -151,14 +153,18 @@ private: never name a client in a file that gets committed.
   no apology, no defensive framing ("the best evidence I can offer"), no JD phrase
   mirrored into the self-description. The letter is drafted before step 7 (see the order
   there), so the grounding review, including every repository it links to, and the
-  credibility review read it too; letters are versioned beside the CV (`letter-v<N>.md`).
+  credibility review read it too. A letter belongs to one cut: save it beside the cuts as
+  `letter-v<N>.md`, the `N` of the cut it was reviewed with (`examples/applications/`).
 - **Freeze it**: `bin/career cv version <name> <jd-snapshot> -c <client>` builds and
   freezes the cut as `applications/<company>/<vacancy-id>-<title>/v<N>/` with a
-  `REVIEW.md` skeleton. The grounding findings, the credibility read and the verdict
-  from steps 7 and 8 are what go into it, so the verdict exists before the client
-  reads the PDF. Never edit a `v<N>/` afterwards, cut the next one; the one
-  exception is the verdict, which `bin/career cv verdict` writes into both
-  `REVIEW.md` and `VERSIONS.md`.
+  `REVIEW.md` skeleton. The freeze is finished in one sitting, before the client reads
+  the PDF: write the grounding findings and the credibility read from steps 7 and 8
+  into that skeleton, then record the verdict with `bin/career cv verdict`, which
+  writes the `Verdict:` line of `REVIEW.md` and the row in `VERSIONS.md` together.
+  `REVIEW.md` is the only file that sitting writes; the cut's CV files (variant,
+  RenderCV input, PDF, ATS text) are never edited. After it the `v<N>/` is closed:
+  a change to the CV is the next cut, and a later verdict on the same cut goes
+  through `bin/career cv verdict` again.
 - **Interview prep**: `bin/career cv prep <jd-snapshot> <name> -c <client>` returns a
   story per CV claim (the claim quoted, the telling left as `[YOU: ...]` slots for the
   client), the posting terms the CV lacks, the frozen cut's review points as the places

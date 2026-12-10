@@ -4,14 +4,15 @@ A multi-client career workbench driven from a local CLI (`bin/career`): YAML fac
 ## Language
 
 **Client**:
-One person served by the workbench, held under `clients/<name>/`. Every command operates on exactly one client, resolved from `-c` or `clients/.default`.
+One person served by the workbench, held under `clients/<name>/`. Every command operates on exactly one client, resolved from `-c` or `clients/.default`. Every client is the same kind of thing; one whose honest-framing constraints also live in the owner's vault is still just a client.
+_Avoid_: person, user (as names for a client)
 
 **Data root**:
 The directory that holds `clients/` and `build/`: `$CAREER_KIT_HOME` when set, else the checkout. It keeps the private tree out of the repo.
 
 **Truth**:
 The layer `clients/<client>/profile.yml`: facts stated once (contacts, keyed experience, education, default skills) that do not change per application.
-_Avoid_: scaffold (used as a synonym in docs)
+_Avoid_: scaffold (the letter pack's `scaffold`, an outline of the letter, is a different thing)
 
 **Profile**:
 The `profile.yml` file that is the Truth layer. Its experience roles are keyed by `key:`.
@@ -26,7 +27,7 @@ One framing file for a target role (`baseline` by default), carrying `headline`,
 The shared RenderCV design block `data/design.yaml`, applied to every variant (a client may override it).
 
 **Lane**:
-A domain of career work in the command grammar `career <lane> <verb>`: `cv`, `linkedin`, `apply`, `jd` implemented; `portfolio` and `strategy` reserved.
+A domain of career work in the command grammar `career <lane> <verb>`: `cv`, `linkedin`, `apply`, `jd` implemented; `portfolio` and `strategy` reserved. `career doctor` is the one verb outside a lane (its envelope reads `lane: doctor, verb: check`).
 
 **Verb**:
 One precise, agent-callable chunk of work within a lane (`cv build`, `apply followup`). A verb never grows modes; new behaviour is a new verb.
@@ -38,14 +39,14 @@ One precise, agent-callable chunk of work within a lane (`cv build`, `apply foll
 The single JSON object a verb prints with `--json` (`ok`, `lane`, `verb`, `client`, `data`, `error`). Exit 0 is success, 1 operational failure, 2 usage error.
 
 **Built CV**:
-The rendered output under `build/<client>/<variant>/` (PDF and RenderCV Markdown) that comparing verbs (`cv letter`, `cv ats`, `cv match`, `linkedin keywords`) require first.
+The rendered output under `build/<client>/<variant>/` (PDF and RenderCV Markdown) that the verbs reading the CV text (`cv ats`, `cv match`, `cv letter`, `cv prep`, `linkedin keywords`) require first.
 
 **ATS text**:
 The RenderCV Markdown of a built CV, the exact text an applicant-tracking parser sees.
 
 **Snapshot**:
-A dated, immutable, append-only capture under `clients/<c>/captures/<ISO>/` with a `manifest.json`; its `kind` is `profile` or `job`.
-_Avoid_: capture (also used for the same directory and the act)
+A dated, immutable, append-only record under `clients/<c>/captures/<ISO>/` with a `manifest.json`; its `kind` is `profile` or `job`.
+_Avoid_: capture as a noun for it (the `captures/` directory and the `linkedin capture` verb keep the word; the act of taking one is capturing)
 
 **Job snapshot**:
 A snapshot of kind `job`: a job posting captured by `linkedin jd` or `jd add`, referred to as the JD snapshot.
@@ -57,8 +58,8 @@ The posting's own id (`jobId`, or `ashby-<id8>`, `lever-<id8>`, a Greenhouse num
 An optional per-client `forbidden_claims.yml` of phrases the CV must never contain; a build that holds one fails.
 
 **Cut**:
-An immutable frozen version `v<N>/` of the CV for one posting, written by `cv version` and never written twice; a build that is not one page is refused.
-_Avoid_: version (the verb and `VERSIONS.md` use it for the same thing)
+An immutable frozen copy `v<N>/` of the CV for one posting, written by `cv version` and never written twice; a build that is not one page is refused.
+_Avoid_: version as a noun for it (the `cv version` verb, the `--version` flag and `VERSIONS.md` keep the word)
 
 **Verdict**:
 The review outcome recorded on a cut: `rejected`, `submittable`, or `confirm` (stored as submittable with confirmations), written to `VERSIONS.md` and `REVIEW.md` together.
@@ -90,16 +91,16 @@ The count `apply week` reports for one ISO week (Monday to Sunday): applications
 ## Relationships
 - A **Client** has one **Profile** (Truth), many **Variants** (Framing) and a shared **Look**; `generate.py` merges them into a RenderCV input.
 - A **Variant** is built into a **Built CV**, which yields the **ATS text**.
-- A **Job snapshot** is the input of `cv letter`, `cv version`, `cv prep` and `apply add`.
+- A **Job snapshot** is the input of `cv match`, `cv letter`, `cv version`, `cv prep`, `apply add` and `linkedin keywords` (every job snapshot of the client, or one with `--job`), and names the application for `cv verdict --jd`.
 - `cv version` freezes a **Cut** from a **Variant** and a **Job snapshot**, under one application folder keyed by the **Vacancy id**.
 - A **Cut** gets one **Verdict** after the **Grounding review** and **Credibility review**; **Forbidden claims** block a build before it is frozen.
 - An **Application ledger** row is keyed by a **Vacancy id**, names the **Cut** sent and has one **Application status**.
 - A **Referral** sits in the same **Application ledger** and may name the **Vacancy id** it targets; the **Weekly number** counts both from the dates the ledger stamps.
-- Every **Verb** belongs to one **Lane**, takes one **Client**, and answers with the **Envelope** under `--json`.
+- Every **Verb** but `doctor` belongs to one **Lane** and takes one **Client**; every verb answers with the **Envelope** under `--json`.
 
-## Flagged ambiguities
-- "snapshot" vs "capture": `docs/CONTRACT.md` ("Data layout") calls the dated directory a snapshot, while the directory is `captures/` and the verb `linkedin capture`.
-- "version" vs "cut": `cv version` and `VERSIONS.md` say version, while `docs/CONTRACT.md` ("version" entry) calls the frozen artifact a cut.
-- "Truth/profile" vs "scaffold": `README.md` and `.claude/rules/cv-engine.md` call the layer Truth, while `README.md` ("Why" and the file tree) also uses scaffold for the same profile; `docs/COMMANDS.md` uses scaffold only for the letter pack's outline, a different thing.
-- "Client" vs "person"/"user": `CLAUDE.md` and `.claude/rules/data-layer.md` treat each person as a client, while the tailor-cv skill speaks of "the vault-backed client" and "every client" as if they were different kinds of client.
-
+## Resolved ambiguities
+Each was resolved to the canonical term above; prose uses it, while code identifiers and on-disk paths keep the older word.
+- "snapshot" vs "capture": **Snapshot** names the dated directory; `captures/` and `linkedin capture` stay.
+- "cut" vs "version": **Cut** names the frozen `v<N>/`; `cv version`, `--version` and `VERSIONS.md` stay.
+- "Truth" vs "scaffold": **Truth** names the profile layer; "scaffold" is only the letter pack's outline.
+- "Client" vs "person"/"user": **Client** names whoever a command serves; the tailor-cv skill's vault-backed constraints are an extra source for one client, not another kind of client.

@@ -29,7 +29,7 @@ bin/career apply set <vacancy-id> --chased [DATE]  # record a chase (notes marke
 bin/career apply followup [--on DATE] [-c client]  # what is due to chase, most overdue first
 bin/career apply refer <company> [--id <vacancy-id>] [--via <name>] [--on DATE] [-c client]  # record a referral asked (same ledger, id ref-<n>)
 bin/career apply outcome <ref-id> asked|referred|declined|no-reply [--on DATE]  # what came of a referral, dated
-bin/career apply referrals [--outcome o] [-c client]  # the referrals recorded
+bin/career apply referrals [-c client]  # the referrals recorded
 bin/career apply week [--on DATE] [-c client]  # the weekly number: applications sent + referrals asked in that ISO week
 
 bin/career doctor [-c client]  # preflight: python, uv/uvx, CDP Chrome, client, design

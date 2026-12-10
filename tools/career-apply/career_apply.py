@@ -6,7 +6,7 @@
     python3 career_apply.py followup <client-dir> [--on DATE] [--json]
     python3 career_apply.py refer <client-dir> <company> [--id X] [--via NAME] [--on DATE] ...
     python3 career_apply.py outcome <client-dir> <ref-id> <asked|referred|declined|no-reply> [--on DATE]
-    python3 career_apply.py referrals <client-dir> [--outcome O] [--json]
+    python3 career_apply.py referrals <client-dir> [--json]
     python3 career_apply.py week <client-dir> [--on DATE] [--json]
 
 A hunt without a ledger loses the thread: which variant went where, on what
@@ -373,27 +373,10 @@ def cmd_refer(args) -> dict:
         "asked": asked,
         "outcome": "asked",
         "answered": None,
-        "notes": args.notes or "",
     }
-    warnings = []
-    # The vacancy id is the one thing the referral and the application share;
-    # one pointing at a row for another employer is almost always a typo.
-    for a in doc["applications"]:
-        if (args.id and str(a.get("id")) == args.id
-                and norm_company(a.get("company")) != norm_company(company)):
-            warnings.append(f"vacancy {args.id} is recorded for {a.get('company')}, "
-                            f"not {company} - see: career apply list")
-    for r in doc["referrals"]:
-        if (r.get("outcome") == "asked"
-                and norm_company(r.get("company")) == norm_company(company)
-                and str(r.get("via") or "").casefold() == str(args.via or "").casefold()
-                and (r.get("vacancy") or None) == args.id):
-            warnings.append(f"{r['id']} already asks {r.get('via') or 'someone'} "
-                            f"about {r.get('company')} (asked {r.get('asked')}) and is "
-                            "still open - see: career apply referrals")
     doc["referrals"].append(entry)
     save(client_dir, doc)
-    return {"added": entry, "count": len(doc["referrals"]), "warnings": warnings}
+    return {"added": entry, "count": len(doc["referrals"])}
 
 
 def cmd_outcome(args) -> dict:
@@ -410,18 +393,12 @@ def cmd_outcome(args) -> dict:
     # date to keep.
     entry["answered"] = (None if args.outcome == "asked" else
                          parse_date(args.on, "on") if args.on else args.today)
-    if args.notes is not None:
-        entry["notes"] = args.notes
     save(client_dir, doc)
     return {"updated": entry}
 
 
 def cmd_referrals(args) -> dict:
     refs = load(Path(args.client_dir))["referrals"]
-    if args.outcome:
-        if args.outcome not in OUTCOMES:
-            raise Usage(f"unknown outcome {args.outcome!r}; one of {', '.join(OUTCOMES)}")
-        refs = [r for r in refs if r.get("outcome") == args.outcome]
     return {"referrals": refs, "count": len(refs)}
 
 
@@ -462,8 +439,7 @@ def render(verb: str, data: dict) -> str:
         r = data["added"]
         return (f"→ {r['id']}  asked {r.get('via') or '(someone)'} about "
                 f"{r['company']}" + (f" [{r['vacancy']}]" if r.get("vacancy") else "")
-                + f" on {r['asked']}"
-                + "".join(f"\n  warning: {w}" for w in data.get("warnings", [])))
+                + f" on {r['asked']}")
     if verb == "outcome":
         r = data["updated"]
         return (f"→ {r['id']}  {r['company']} · {r['outcome']}"
@@ -557,16 +533,14 @@ def main(argv=None, today=None):
     r.add_argument("--id", help="vacancy id of the posting the referral is for")
     r.add_argument("--via", help="who was asked")
     r.add_argument("--on", help="the date they were asked (default: today)")
-    r.add_argument("--notes")
 
     o = sub.add_parser("outcome", parents=[common]); o.set_defaults(fn=cmd_outcome)
     o.add_argument("client_dir"); o.add_argument("ref_id")
     o.add_argument("outcome", help=" | ".join(OUTCOMES))
     o.add_argument("--on", help="the date it came back (default: today)")
-    o.add_argument("--notes")
 
     rl = sub.add_parser("referrals", parents=[common]); rl.set_defaults(fn=cmd_referrals)
-    rl.add_argument("client_dir"); rl.add_argument("--outcome")
+    rl.add_argument("client_dir")
 
     w = sub.add_parser("week", parents=[common]); w.set_defaults(fn=cmd_week)
     w.add_argument("client_dir")

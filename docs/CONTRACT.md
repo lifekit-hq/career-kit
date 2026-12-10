@@ -90,11 +90,9 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   [--on DATE]` records a referral asked of a person, in the same
   `applications.yml` under `referrals:`, starting at outcome `asked`.
   `apply outcome <ref-id> <asked|referred|declined|no-reply> [--on DATE]`
-  records what came back and dates it; `apply referrals [--outcome O]` lists
-  them. A referral is not a posting, so its id is a `ref-<n>` handle the tool
-  mints; the posting it targets, if any, is its `vacancy`. A vacancy id
-  recorded for another employer, or the same person asked again about the same
-  employer while still open, succeeds with a `warnings` entry.
+  records what came back and dates it; `apply referrals` lists them. A
+  referral is not a posting, so its id is a `ref-<n>` handle the tool mints;
+  the posting it targets, if any, is its `vacancy`.
 - **weekly number** - `apply week [--on DATE]` reports, for the ISO week
   (Monday to Sunday) holding DATE (default today), the applications sent (by
   their `applied` date; a draft has none) and the referrals asked (by their

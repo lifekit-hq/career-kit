@@ -632,5 +632,144 @@ class Week(Base):
         self.assertIn("weekly number 1", buf.getvalue())
 
 
+class Review(Base):
+    """#28: response rate by variant and by the sent cut's keyword coverage, on
+    a fabricated ledger written by hand the way a real one is read."""
+
+    REVIEW_JOB = {"title": "Platform Engineer", "company": "Example Corp",
+                  "location": "Riverton",
+                  "description": ["Experience with PostgreSQL and Kubernetes.",
+                                  "You will build audit trails."]}
+    ALL_TERMS = "Platform engineer. PostgreSQL, Kubernetes; build audit trails.\n"
+
+    def setUp(self):
+        super().setUp()
+        self.rows = []
+
+    def row(self, i, status="sent", variant="backend", cv=ALL_TERMS,
+            version="v1", job_id=True, row_id=None):
+        """One ledger row, its job snapshot and (when cv is not None) its
+        frozen cut, at the layout `cv version` writes."""
+        vid = f"J{i}"
+        rid = row_id or vid
+        snap = self.client / "captures" / f"2027-01-{i:02d}T00-00-00Z"
+        snap.mkdir(parents=True)
+        job = dict(self.REVIEW_JOB, **({"jobId": vid} if job_id else {}))
+        (snap / "job.json").write_text(json.dumps(job))
+        if cv is not None and version:
+            cut = (self.client / "applications" / "example-corp"
+                   / f"{rid.lower()}-platform-engineer" / version)
+            cut.mkdir(parents=True)
+            (cut / "CV.md").write_text(cv)
+        self.rows.append({"id": rid, "jd": f"captures/{snap.name}",
+                          "company": "Example Corp", "role": "Platform Engineer",
+                          "variant": variant, "version": version,
+                          "applied": "2027-01-04", "status": status,
+                          "followup": None, "notes": ""})
+
+    def ledger(self):
+        career_apply.save(self.client, {"schema": career_apply.SCHEMA,
+                                        "applications": self.rows})
+
+    def review(self):
+        self.ledger()
+        code, d = self.run_cli("review", str(self.client))
+        self.assertEqual(code, 0)
+        return d
+
+    def test_under_the_threshold_it_gives_counts_and_says_the_sample_is_too_small(self):
+        n = career_apply.MIN_ROWS_FOR_RATES - 1
+        for i in range(1, n + 1):
+            self.row(i, status="replied" if i <= 3 else "sent")
+        d = self.review()
+        self.assertEqual((d["sent"], d["responded"]), (n, 3))
+        self.assertFalse(d["rates"])
+        self.assertIsNone(d["response_rate"])
+        self.assertIn("too small", d["note"])
+        self.assertEqual(d["by_variant"], [{"name": "backend", "sent": n,
+                                            "responded": 3, "response_rate": None}])
+        self.assertTrue(all(g["response_rate"] is None for g in d["by_coverage"]))
+
+    def test_at_the_threshold_it_reports_rates_by_variant_and_coverage_band(self):
+        # 10 fully covered backend cuts (4 answered), 5 bare platform cuts (1).
+        for i in range(1, 11):
+            self.row(i, status="interview" if i <= 4 else "sent")
+        for i in range(11, 16):
+            self.row(i, variant="platform", cv="Nothing relevant here.\n",
+                     status="replied" if i == 11 else "rejected")
+        d = self.review()
+        self.assertTrue(d["rates"])
+        self.assertIsNone(d["note"])
+        self.assertEqual((d["sent"], d["responded"], d["response_rate"]),
+                         (15, 5, round(5 / 15, 3)))
+        by_variant = {g["name"]: g for g in d["by_variant"]}
+        self.assertEqual(by_variant["backend"]["response_rate"], 0.4)
+        self.assertEqual(by_variant["platform"]["response_rate"], 0.2)
+        by_band = {g["name"]: (g["sent"], g["response_rate"]) for g in d["by_coverage"]}
+        self.assertEqual(by_band, {"75-100%": (10, 0.4), "0-24%": (5, 0.2)})
+
+    def test_coverage_is_the_cuts_share_of_the_postings_requirement_terms(self):
+        self.row(1)
+        self.row(2, cv="Nothing relevant here.\n")
+        full, bare = self.review()["rows"]
+        self.assertEqual(full["covered"], full["terms"])
+        self.assertEqual((full["coverage"], full["band"]), (1.0, "75-100%"))
+        self.assertEqual(full["cut"], "applications/example-corp/j1-platform-engineer/v1")
+        self.assertEqual((bare["covered"], bare["coverage"], bare["band"]),
+                         (0, 0.0, "0-24%"))
+
+    def test_a_row_whose_cut_cannot_be_read_says_why_and_lands_in_no_cut(self):
+        self.row(1, version=None)               # sent without --version
+        self.row(2, cv=None)                    # names a cut never frozen
+        no_version, no_cut = self.review()["rows"]
+        self.assertIn("--version", no_version["reason"])
+        self.assertIn("v1 not found", no_cut["reason"])
+        self.assertEqual({no_version["band"], no_cut["band"]}, {career_apply.NO_CUT})
+
+    def test_a_capture_without_a_vacancy_id_finds_the_cut_by_the_rows_id(self):
+        self.row(1, job_id=False)
+        self.row(2, job_id=False, row_id="J2-2")   # a --reapply row
+        rows = self.review()["rows"]
+        self.assertEqual([r["coverage"] for r in rows], [1.0, 1.0])
+        self.assertEqual(rows[1]["cut"],
+                         "applications/example-corp/j2-2-platform-engineer/v1")
+
+    def test_drafts_are_not_sent_and_a_rejection_is_not_a_response(self):
+        self.row(1, status="drafted")
+        self.row(2, status="rejected")
+        self.row(3, status="ghosted")
+        self.row(4, status="interview")
+        d = self.review()
+        self.assertEqual((d["sent"], d["responded"]), (3, 1))
+        self.assertNotIn("J1", [r["id"] for r in d["rows"]])
+
+    def test_it_only_reads(self):
+        self.row(1)
+        self.ledger()
+        before = {p: p.read_bytes() for p in self.client.rglob("*") if p.is_file()}
+        self.run_cli("review", str(self.client))
+        after = {p: p.read_bytes() for p in self.client.rglob("*") if p.is_file()}
+        self.assertEqual(before, after)
+
+    def test_an_empty_ledger_is_zero_sent_not_an_error(self):
+        code, d = self.run_cli("review", str(self.client))
+        self.assertEqual(code, 0)
+        self.assertEqual((d["sent"], d["rows"], d["rates"]), (0, [], False))
+
+    def test_the_text_output_says_the_sample_is_too_small(self):
+        self.row(1, status="replied")
+        self.ledger()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = career_apply.main(["review", str(self.client)], today=TODAY)
+        self.assertEqual(code, 0)
+        out = buf.getvalue()
+        self.assertIn("1 application(s) sent, 1 answered", out)
+        self.assertIn("too small for rates", out)
+        self.assertNotIn("response rate", out)
+        variant_line = next(l for l in out.splitlines() if l.strip().startswith("backend"))
+        self.assertTrue(variant_line.rstrip().endswith("answered"), variant_line)
+
+
 if __name__ == "__main__":
     unittest.main()

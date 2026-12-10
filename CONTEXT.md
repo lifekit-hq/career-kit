@@ -89,6 +89,9 @@ A request to a person (`via`) to refer the client to an employer, optionally for
 **Weekly number**:
 The count `apply week` reports for one ISO week (Monday to Sunday): applications sent, by their applied date, plus **Referrals** asked, by their asked date.
 
+**Response rate**:
+What `apply review` reports over the **Application ledger** rows at `sent` or later: the share at `replied` or `interview`, overall, by **Variant** and by coverage band (how many of its posting's requirement terms the sent **Cut** carries). Below 15 rows sent it gives the counts only; a rejection is not a response.
+
 **Prep pack**:
 `cv prep`: an interview pack with a story per CV claim, the gaps, and questions to ask, inventing nothing.
 
@@ -101,6 +104,7 @@ The count `apply week` reports for one ISO week (Monday to Sunday): applications
 - A **Cut** gets one **Verdict** after the **Grounding review** and **Credibility review**; **Forbidden claims** block a build before it is frozen.
 - An **Application ledger** row is keyed by a **Vacancy id**, names the **Cut** sent and has one **Application status**.
 - A **Referral** sits in the same **Application ledger** and may name the **Vacancy id** it targets; the **Weekly number** counts both from the dates the ledger stamps.
+- The **Response rate** reads each sent **Application ledger** row with the **Cut** it names and that cut's **Job snapshot**.
 - Every **Verb** but `doctor` belongs to one **Lane** and takes one **Client**; every verb answers with the **Envelope** under `--json`.
 
 ## Resolved ambiguities

@@ -18,7 +18,7 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   |------|---------------------|-----------------|
   | `cv` | `build`, `ats`, `match`, `lint`, `letter`, `version`, `verdict`, `prep` | - |
   | `linkedin` | `capture`, `diff`, `audit`, `jd`, `keywords`, `benchmark` | - |
-  | `apply` | `add`, `list`, `set`, `followup`, `refer`, `outcome`, `referrals`, `week` | - |
+  | `apply` | `add`, `list`, `set`, `followup`, `refer`, `outcome`, `referrals`, `week`, `review` | - |
   | `jd` | `add` | - |
   | `portfolio` | - | (lane reserved: built when a client's case pulls it, per #27) |
   | `strategy` | - | (lane reserved) |
@@ -123,6 +123,17 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   their `applied` date; a draft has none) and the referrals asked (by their
   `asked` date), as `data.sent`, `data.referrals` and `data.count`
   (`sent`, `referrals`, `total`).
+- **response rate** - `apply review` joins every ledger row at `sent` or later
+  to the cut its `version` names
+  (`applications/<company>/<vacancy-id>-<title>/v<N>/CV.md`) and that cut's
+  coverage of its own job snapshot's requirement terms (the terms `cv prep`
+  reads: covered terms over all terms), and reports the response rate (rows at
+  `replied` or `interview` over rows sent) overall, by variant and by coverage
+  band (`0-24%`, `25-49%`, `50-74%`, `75-100%`, and `no cut` for a row whose
+  cut or snapshot cannot be read, with the reason on the row). Below 15 rows
+  sent (`MIN_ROWS_FOR_RATES`) every rate is `null`, `data.rates` is false and
+  `data.note` says the sample is too small. Read-only: it never writes a
+  profile, a variant or the ledger.
 
 `bin/cv` remains as a back-compat alias for the `cv` lane.
 

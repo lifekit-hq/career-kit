@@ -64,6 +64,10 @@ _Avoid_: version as a noun for it (the `cv version` verb, the `--version` flag a
 **Verdict**:
 The review outcome recorded on a cut: `rejected`, `submittable`, or `confirm` (stored as submittable with confirmations), written to `VERSIONS.md` and `REVIEW.md` together.
 
+**Gap list**:
+The first written step of `tailor-cv`: every requirement of one posting, each matched to the **Profile** fact that backs it or marked MISSING, sent to the client as one message before any drafting. Drafting waits until the answers are written into the **Profile**; a row still MISSING is never claimed. Its terms are checked against the gap terms `cv letter` (`unevidenced`) and `cv prep` (`gaps`) both derive from the posting's requirement lines.
+_Avoid_: gaps (as a name for the list; `cv prep`'s `gaps` are its terms, not the list)
+
 **Grounding review**:
 The review step of `tailor-cv` that checks every CV and letter claim against the client's facts, and each security or architecture claim against the code and README of every repository the CV or letter links to.
 
@@ -101,6 +105,7 @@ What `apply review` reports over the **Application ledger** rows at `sent` or la
 - A **Job snapshot** is the input of `cv match`, `cv letter`, `cv version`, `cv prep`, `apply add` and `linkedin keywords` (every job snapshot of the client, or one with `--job`), and names the application for `cv verdict --jd`.
 - `cv version` freezes a **Cut** from a **Variant** and a **Job snapshot**, under one **Application folder** keyed by the **Vacancy id**.
 - An **Application folder** and its **Application ledger** row share one id; a reapplication's folder and row are both `<vacancy-id>-<n>`.
+- A **Gap list** is written from one **Job snapshot** and the **Profile** before a **Variant** is drafted for it.
 - A **Cut** gets one **Verdict** after the **Grounding review** and **Credibility review**; **Forbidden claims** block a build before it is frozen.
 - An **Application ledger** row is keyed by a **Vacancy id**, names the **Cut** sent and has one **Application status**.
 - A **Referral** sits in the same **Application ledger** and may name the **Vacancy id** it targets; the **Weekly number** counts both from the dates the ledger stamps.

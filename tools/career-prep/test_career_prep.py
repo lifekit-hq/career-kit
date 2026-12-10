@@ -11,6 +11,7 @@ import career_prep as cp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "career-application"))
 import career_application                                   # noqa: E402
+import career_letter                                        # noqa: E402  (career_prep's path)
 
 JOB = {"schema": "li-scrape-job/1", "jobId": "EX-1", "title": "Platform Engineer",
        "company": "Example Corp", "location": "Riverton",
@@ -101,6 +102,26 @@ class Gaps(Base):
         self.assertNotIn("postgresql", terms)
         for noise in ("opportunity", "employer", "riverton"):
             self.assertNotIn(noise, terms)
+
+    def test_one_posting_gives_the_letter_and_prep_the_same_gap_terms(self):
+        # EEO, benefits and URL lines, the employer's own name, generic verbs and
+        # unfalsifiable adjectives are no gap; Kafka and Terraform are. Both verbs
+        # read one snapshot, so they must agree on which is which.
+        job = dict(JOB, description=[
+            "About the role",
+            "You will design and build event pipelines on Kafka for a dynamic team.",
+            "Experience with PostgreSQL and Terraform; see https://careers.example.com/stack.",
+            "Benefits",
+            "Pension, gym membership and a cycle scheme.",
+            "Example Corp is an equal opportunity employer regardless of veteran status."])
+        (self.snap / "job.json").write_text(json.dumps(job))
+        prep = self.pack()["gaps"]["terms"]
+        letter = career_letter.build(self.profile, self.snap)["signals"]["unevidenced"]
+        self.assertEqual(sorted(letter), prep)
+        self.assertTrue({"kafka", "terraform"} <= set(prep))
+        for noise in ("pension", "gym", "veteran", "careers.example.com", "example",
+                      "design", "dynamic"):
+            self.assertNotIn(noise, prep)
 
     def test_the_built_ats_text_is_what_gaps_are_measured_against(self):
         md = self.client / "cv.md"

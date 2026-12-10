@@ -10,11 +10,14 @@ the prose is allowed to stand on:
 
   evidence   - every fact the merged CV actually carries, quotable verbatim
   matched    - JD language the CV already backs, i.e. what to lead with
-  unevidenced- JD language nothing in the CV backs. A raw single-document
-               signal, not a curated list of asks: unigrams cannot tell a
-               requirement from prose, and deciding which is which is exactly
-               the judgement the skill does. Treat it as the set to check a
-               draft against, not a list to answer point by point.
+  unevidenced- the posting's requirement terms nothing in the CV backs: the
+               same gap terms `cv prep` reports, from the same requirement
+               lines `cv match` reads (EEO, benefits and URL lines dropped).
+               A raw single-document signal, not a curated list of asks:
+               unigrams cannot tell a requirement from prose, and deciding
+               which is which is exactly the judgement the skill does. Treat
+               it as the set to check a draft against, not a list to answer
+               point by point.
   scaffold   - a deterministic skeleton with the judgement slots marked
 
 Exit codes: 0 = ok, 1 = operational failure, 2 = usage error.
@@ -58,6 +61,17 @@ BOILERPLATE = {
     "detail-oriented", "self-starter", "hands-on", "world-class", "cutting-edge",
 }
 
+# Verbs every posting uses: no gap to answer and no topic to ask about.
+GENERIC_TERMS = {"build", "building", "builds", "develop", "developing", "design",
+                 "designing", "manage", "managing", "support", "supporting", "drive",
+                 "deliver", "delivering", "create", "creating", "maintain",
+                 "maintaining", "improve", "improving", "write", "writing", "lead",
+                 "leading", "collaborate", "understand", "knowledge", "familiarity",
+                 "proficiency", "responsible", "contribute", "participate"}
+
+# Requirement terms that are never a gap: nothing to claim, nothing to bridge.
+NOT_A_GAP = BOILERPLATE | GENERIC_TERMS
+
 
 Usage = ca.Usage                                   # bad arguments - exit 2
 
@@ -99,25 +113,24 @@ def cv_text(cfg: dict, cv_md: Path = None) -> str:
     return "\n".join(str(x) for x in parts)
 
 
+def gap_terms(job: dict, text: str) -> list:
+    """The posting's requirement terms the CV text lacks, in posting order,
+    repeats dropped: the one gap set `cv letter` and `cv prep` both report, so
+    one posting never yields two. Requirement terms are `jd_intel`'s (EEO,
+    benefits, URLs and the employer's own name and places already gone);
+    "lacks" is `cv match`'s test, the term absent from the lowercased text."""
+    missing = set(jd_intel.missing_from_cv(job, text))
+    return list(dict.fromkeys(t for t in jd_intel.requirement_tokens(job)
+                              if t in missing and t not in NOT_A_GAP))
+
+
 def signals(job: dict, text: str) -> dict:
+    cv = text.lower()
     have = set(jd_intel.tokens(text))
-    want = jd_intel.tokens(jd_intel.job_text(job))
-    # The employer's own name and where it operates are not capabilities anyone
-    # could falsely claim, so they are noise in a do-not-claim list.
-    about_them = set(jd_intel.tokens(
-        " ".join(str(job.get(k, "")) for k in ("company", "location"))))
-    seen, matched, missing, dropped = set(), [], [], 0
-    for w in want:                                  # keep JD order, drop repeats
-        if w in seen:
-            continue
-        seen.add(w)
-        if w in have:
-            matched.append(w)
-        elif w in about_them or w in BOILERPLATE:
-            dropped += 1
-        else:
-            missing.append(w)
-    return {"matched": matched, "unevidenced": missing, "noise_filtered": dropped}
+    want = list(dict.fromkeys(jd_intel.requirement_tokens(job)))  # posting order
+    return {"matched": [w for w in want if w in have],
+            "unevidenced": gap_terms(job, text),
+            "noise_filtered": sum(w not in cv and w in NOT_A_GAP for w in want)}
 
 
 def scaffold(cfg: dict, job: dict, sig: dict) -> str:

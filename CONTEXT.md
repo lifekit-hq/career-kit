@@ -70,7 +70,7 @@ The review step of `tailor-cv` that checks every CV and letter claim against the
 The review step of `tailor-cv` that enforces the writing rules (problem and decision before framework feature).
 
 **Application ledger**:
-`applications.yml`, the record of applications sent or drafted, one row per posting with a status and derived days-quiet and chase count.
+`applications.yml`, the record of applications sent or drafted, one row per posting with a status and derived days-quiet and chase count, plus the **Referrals** asked under `referrals:`.
 
 **Application status**:
 The ledger row's state: `drafted`, `sent`, `replied`, `interview`, then ending `rejected`, `ghosted` or `withdrawn`. Only `sent`, `replied` and `interview` are ever due to chase.

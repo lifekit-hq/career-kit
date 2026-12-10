@@ -12,8 +12,8 @@ Reads, never writes (the only write is the optional --out / --embed-into target)
   <state-dir>/logs/<run>/review.log, push.log, rebase.log     (test.log is never opened)
   .claude/hooks.log.jsonl           one or more files via --hooks-log
 
-Only hook records stamped between the first run's creation and the last run's end are counted: the log
-keeps growing, so an unbounded read would re-count one cycle's fires in the next.
+Only hook records stamped between the first run's created_at and the latest updated_at in the window are
+counted: the log keeps growing, so an unbounded read would re-count one cycle's fires in the next.
 
 No model call, no network, no secrets: only counts, run ids, branch names and finding ids leave
 this script; finding text is used for classification and is not emitted.
@@ -148,9 +148,16 @@ def hook_ts(rec):
 
 
 def summarize_hooks(paths, warnings, window):
-    """Counts only records stamped inside window = (first run created_at, last run end), epoch seconds:
-    the logs outlive the window and a later cycle re-reads them, so an unbounded read would count the
-    same fires under every cycle. A record whose ts cannot be placed in the window is a corrupt line."""
+    """Counts only records stamped inside window = (first run created_at, latest run updated_at), epoch
+    seconds: the logs outlive the window and a later cycle re-reads them, so an unbounded read would count
+    the same fires under every cycle. A record whose ts cannot be placed in the window is a corrupt line.
+
+    Two known limits, kept for parity with upstream and to be fixed there first:
+    - updated_at is not the run's end; it can move days past it, so the window can stretch into a later
+      cycle and count that cycle's fires again.
+    - the main checkout's hook log is written by the developer session before no-mistakes creates the
+      run, so fires behind the first run can fall before the lower bound, and fires between runs are
+      credited to the window."""
     lo, hi = window
     fires, blocks, bad = Counter(), Counter(), 0
     decisions = defaultdict(Counter)
@@ -187,6 +194,7 @@ def build(args):
         class_runs = defaultdict(set)
         owner_class = defaultdict(Counter)
         conflicts = pushes = 0
+        updated_at = []
         for run_id, branch, status, created, updated in runs:
             findings, review_rounds = run_findings(conn, run_id, warnings)
             logdir = os.path.join(args.state_dir, "logs", run_id)
@@ -205,8 +213,9 @@ def build(args):
                 owner_class[o][c] += 1
                 class_runs[c].add(run_id)
             per_run.append({"run": run_id, "branch": branch, "status": status, "created_at": created,
-                            "ended_at": updated, "review_rounds": review_rounds, "fix_rounds": fix_rounds,
+                            "review_rounds": review_rounds, "fix_rounds": fix_rounds,
                             "findings": len(findings), "rebase_conflicts": run_conflicts, "pushes": run_pushes})
+            updated_at.append(updated)
     finally:
         conn.close()
     n = len(per_run)
@@ -227,7 +236,7 @@ def build(args):
         "pushes": pushes,
         "hooks": summarize_hooks(
             args.hooks_log, warnings,
-            (min(r["created_at"] for r in per_run), max(r["ended_at"] for r in per_run)) if per_run else (0, -1)),
+            (min(r["created_at"] for r in per_run), max(updated_at)) if per_run else (0, -1)),
         "runs": per_run,
         "warnings": warnings,
     }

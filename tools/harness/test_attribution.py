@@ -85,7 +85,7 @@ class Fixture(unittest.TestCase):
             (d / "review.log").write_text(review)
             (d / "test.log").write_text("SECRET-TEST-OUTPUT\n")
         self.hooks = self.dir / "hooks.log.jsonl"
-        # The runs span 100 (r1 created) to 350 (r3 ended); the two last records fall outside it.
+        # The runs span 100 (r1 created) to 350 (r3 updated_at); the two last records fall outside it.
         self.hooks.write_text("\n".join([
             json.dumps({"ts": ts(120), "hook": "PreToolUse", "decision": "allow"}),
             json.dumps({"ts": ts(220), "hook": "PreToolUse", "decision": "block:private-contract"}),

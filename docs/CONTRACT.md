@@ -51,9 +51,11 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   letter`, `cv version`, `cv verdict --jd`, `cv prep`, `apply add`, `linkedin
   keywords --job`) accepts the path `linkedin jd` printed, a path relative to
   the client dir, or the bare capture timestamp. One that names none of them
-  is a usage error (exit 2) whose message names every path tried; a snapshot
-  with no readable `job.json` (a profile capture, a corrupt file) is a usage
-  error too. `tools/career-application` is the one place this is decided.
+  is a usage error (exit 2) whose message names every path tried. For every
+  verb except `linkedin keywords --job`, a snapshot with no readable
+  `job.json` (a profile capture, a corrupt file) is a usage error too;
+  `keywords` exits 1 on it. `tools/career-application` is the one place this
+  is decided.
 - **built CV** - a verb that reads the CV text (`cv ats`, `cv match`,
   `cv letter`, `cv prep`, `linkedin keywords`) needs the variant built first and
   exits 1 naming the missing `build/<client>/<variant>` when it is not.
@@ -61,8 +63,10 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   freezes the cut as `clients/<c>/applications/<company>/<application-id>-<title>/v<N>/`
   (the variant, the merged RenderCV input, the PDF, the ATS text, and a
   `REVIEW.md` skeleton), appending a row to that application's `VERSIONS.md`.
-  The application id is the vacancy id; once the posting's latest ledger row
-  is past `drafted`, a new cut prepares a reapplication and goes under
+  The application id is the vacancy id. While the posting's latest ledger
+  row is live (drafted, sent, replied, interview), a new cut stays in that
+  row's application folder; once it is closed (rejected, ghosted,
+  withdrawn), a new cut prepares a reapplication and goes under
   `<vacancy-id>-<n>`, the id `apply add --reapply` will record, so a ledger
   row and its cut folder always agree. A `v<N>/` is never written twice; a
   build that is not one page is refused (exit 1). `apply add --version v<N>`

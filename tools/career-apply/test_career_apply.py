@@ -132,6 +132,14 @@ class Add(Base):
         code, _ = self.run_cli("add", str(self.client), str(bare))
         self.assertEqual(code, 2)
 
+    def test_a_job_json_with_no_posting_fields_is_a_usage_error(self):
+        snap = self.client / "captures" / "not-a-posting"
+        snap.mkdir(parents=True)
+        (snap / "job.json").write_text(json.dumps({"unrelated": 1}))
+        code, _ = self.run_cli("add", str(self.client), str(snap), "--id", "x")
+        self.assertEqual(code, 2)
+        self.assertFalse((self.client / "applications.yml").exists())
+
     def test_a_bad_date_is_a_usage_error(self):
         code, _ = self.add("--applied", "19-08-2026")
         self.assertEqual(code, 2)
@@ -303,6 +311,12 @@ class HandEditedLedger(Base):
     def test_applications_that_is_not_a_list_is_a_usage_error(self):
         self.write("applications: nope\n")
         self.assertEqual(self.run_cli("list", str(self.client))[0], 2)
+
+    def test_a_ledger_that_is_not_valid_yaml_is_a_usage_error(self):
+        self.write("applications:\n- id: [unclosed\n")
+        for verb in ("list", "followup"):
+            self.assertEqual(self.run_cli(verb, str(self.client))[0], 2, msg=verb)
+        self.assertEqual(self.add()[0], 2)
 
     def test_an_entry_that_is_not_a_mapping_is_a_usage_error(self):
         self.write("applications:\n- just a string\n")

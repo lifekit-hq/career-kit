@@ -97,21 +97,25 @@ class ApplicationId(unittest.TestCase):
         self.assertEqual(ca.ledger_id(rows, "123", True), "123-2")
         self.assertEqual(ca.ledger_id(rows + [{"id": "123-2"}], "123", True), "123-3")
 
-    def test_a_cut_belongs_to_the_posting_until_it_is_sent(self):
+    def test_a_cut_belongs_to_the_live_application(self):
         self.assertEqual(ca.cut_application_id([], "123"), "123")
-        self.assertEqual(ca.cut_application_id([{"id": "123", "status": "drafted"}], "123"),
-                         "123")
+        for status in ("drafted", "sent", "replied", "interview"):
+            self.assertEqual(ca.cut_application_id([{"id": "123", "status": status}], "123"),
+                             "123", msg=status)
+            rows = [{"id": "123", "status": "rejected"}, {"id": "123-2", "status": status}]
+            self.assertEqual(ca.cut_application_id(rows, "123"), "123-2", msg=status)
 
-    def test_a_cut_after_sending_prepares_the_reapplication_the_ledger_will_record(self):
-        rows = [{"id": "123", "status": "applied"}]
-        self.assertEqual(ca.cut_application_id(rows, "123"), ca.ledger_id(rows, "123", True))
-        rows.append({"id": "123-2", "status": "drafted"})
-        self.assertEqual(ca.cut_application_id(rows, "123"), "123-2")
-        rows[-1]["status"] = "rejected"
+    def test_a_cut_after_a_closed_application_prepares_the_reapplication(self):
+        for status in ("rejected", "ghosted", "withdrawn"):
+            rows = [{"id": "123", "status": status}]
+            self.assertEqual(ca.cut_application_id(rows, "123"), "123-2", msg=status)
+            self.assertEqual(ca.cut_application_id(rows, "123"),
+                             ca.ledger_id(rows, "123", True))
+        rows = [{"id": "123", "status": "rejected"}, {"id": "123-2", "status": "ghosted"}]
         self.assertEqual(ca.cut_application_id(rows, "123"), "123-3")
 
     def test_another_posting_s_rows_do_not_count(self):
-        rows = [{"id": "1234", "status": "applied"}, {"id": "123-x", "status": "applied"}]
+        rows = [{"id": "1234", "status": "rejected"}, {"id": "123-x", "status": "rejected"}]
         self.assertEqual(ca.cut_application_id(rows, "123"), "123")
 
     def test_a_version_looks_like_v_and_a_positive_number(self):

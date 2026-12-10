@@ -15,9 +15,11 @@ verb freezes one cut:
         v<N>/CV.pdf  v<N>/CV.md  the PDF and the ATS text
         v<N>/REVIEW.md   skeleton: grounding, credibility, an empty Verdict
 
-The application id is the vacancy id; once the posting's ledger row has gone
-out, a new cut prepares a reapplication and gets `<id>-<n>`, the id `career
-apply add --reapply` records for it. The folder and the record are owned by
+The application id is the vacancy id. While the posting's latest ledger row
+is live (drafted, sent, replied, interview), a new cut stays in that row's
+application folder; once it is closed (rejected, ghosted, withdrawn), a new
+cut prepares a reapplication and gets `<id>-<n>`, the id `career apply add
+--reapply` records for it. The folder and the record are owned by
 tools/career-application.
 
 A v<N>/ folder is never written twice: the next cut is v<N+1>. The verb

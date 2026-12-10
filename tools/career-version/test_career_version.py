@@ -77,17 +77,35 @@ class Freeze(Base):
         self.assertEqual((self.app / "v1" / "variant.yml").read_text(), "headline: Engineer\n")
         self.assertEqual((self.app / "v2" / "variant.yml").read_text(), "headline: Better\n")
 
-    def test_a_cut_after_the_posting_was_sent_goes_where_the_reapplication_will_be(self):
+    def test_a_cut_after_the_application_closed_goes_where_the_reapplication_will_be(self):
         import yaml
         self.run_cli()
         ledger = self.client / "applications.yml"
         ledger.write_text(yaml.safe_dump({"applications": [
-            {"id": "123", "status": "applied", "company": "Acme Corp"}]}))
+            {"id": "123", "status": "rejected", "company": "Acme Corp"}]}))
         _, d = self.run_cli()
         self.assertEqual(d["application"], "applications/acme-corp/"
                          "123-2-software-engineer-privacy-engineering-lawful-access")
         self.assertEqual(d["version"], "v1")
         self.assertEqual(d["vacancy_id"], "123")
+
+    def test_a_cut_while_the_application_is_open_stays_in_its_folder(self):
+        import yaml
+        self.run_cli()
+        ledger = self.client / "applications.yml"
+        ledger.write_text(yaml.safe_dump({"applications": [
+            {"id": "123", "status": "interview", "company": "Acme Corp"}]}))
+        _, d = self.run_cli()
+        self.assertEqual(d["application"], "applications/acme-corp/"
+                         "123-software-engineer-privacy-engineering-lawful-access")
+        self.assertEqual(d["version"], "v2")
+
+    def test_a_ledger_that_is_not_valid_yaml_is_a_usage_error(self):
+        ledger = self.client / "applications.yml"
+        ledger.write_text("applications:\n- id: [unclosed\n")
+        code, err = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertIn(str(ledger), err)
 
     def test_an_unknown_snapshot_names_what_was_tried(self):
         out, err = io.StringIO(), io.StringIO()

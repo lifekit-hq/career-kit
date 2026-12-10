@@ -84,7 +84,10 @@ def load(client_dir: Path) -> dict:
     p = client_dir / LEDGER
     if not p.exists():
         return {"schema": SCHEMA, "applications": [], "referrals": []}
-    doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    try:
+        doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        raise Usage(f"{p} is not valid YAML - fix the hand edit ({e})") from None
     if not isinstance(doc, dict):
         raise Usage(f"{p} is not a mapping - expected `applications:` at the top level")
     doc["schema"] = doc.get("schema") or SCHEMA
@@ -195,6 +198,9 @@ def cmd_add(args) -> dict:
     client_dir = Path(args.client_dir)
     snap = ca.resolve_snapshot(client_dir, args.jd)
     job = ca.load_job(snap)
+    if not any(job.get(k) for k in ("title", "company", "location", "jobId", "source")):
+        raise Usage(f"{snap} has no readable job.json - is it a job capture? "
+                    "(career linkedin jd <url>)")
 
     if args.status not in ADD_STATUSES:
         raise Usage(f"--status for add is one of {', '.join(ADD_STATUSES)}; "

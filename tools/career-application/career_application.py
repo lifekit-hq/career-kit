@@ -10,7 +10,8 @@ Everything those verbs share lives here, once:
     usage error that names every path tried
   - the snapshot's job.json, refused when it is not a readable job capture
   - the vacancy id (`jobId`, or `--id`), and the application id a ledger row
-    and a cut folder share: a reapplication is `<id>-<n>` in both
+    and a cut folder share: a reapplication is `<id>-<n>` in both, and a cut
+    starts one only once the posting's latest row is closed
   - the application folder `applications/<company>/<application-id>-<title>/`
     and its immutable `v<N>/` cuts
   - the cut's review record: VERSIONS.md (one row per cut) and v<N>/REVIEW.md
@@ -38,6 +39,8 @@ VERSIONS = "VERSIONS.md"
 REVIEW = "REVIEW.md"
 VERDICT_HEADING = "## Verdict"
 PENDING = "(pending review)"
+# The ledger statuses that end an application: the next cut is a reapplication.
+CLOSED_STATUSES = ("rejected", "ghosted", "withdrawn")
 
 Job = dict[str, Any]
 Row = Mapping[str, Any]
@@ -131,17 +134,18 @@ def ledger_id(rows: Sequence[Row], base: str, reapply: bool) -> str:
 
 
 def cut_application_id(rows: Sequence[Row], base: str) -> str:
-    """The application a new cut belongs to. Until the posting's latest ledger
-    row has gone out (it is absent or `drafted`), that application; once it
-    has, a new cut prepares a reapplication, under the id `apply add
-    --reapply` will record - so a ledger row and its cut folder always agree."""
+    """The application a new cut belongs to. While the posting's latest ledger
+    row is live (drafted, sent, replied, interview), that application; once it
+    is closed (rejected, ghosted, withdrawn), a new cut prepares a
+    reapplication, under the id `apply add --reapply` will record - so a
+    ledger row and its cut folder always agree."""
     recorded = _recorded(rows, base)
     if not recorded:
         return base
     latest = max(recorded)
-    if recorded[latest].get("status") == "drafted":
-        return base if latest == 1 else f"{base}-{latest}"
-    return ledger_id(rows, base, reapply=True)
+    if recorded[latest].get("status") in CLOSED_STATUSES:
+        return ledger_id(rows, base, reapply=True)
+    return base if latest == 1 else f"{base}-{latest}"
 
 
 def check_version(version: str, what: str = "version") -> str:

@@ -24,6 +24,7 @@ Design contract (per client, under clients/<client>/):
 """
 import argparse
 import copy
+import html.entities
 import os
 import re
 import unicodedata
@@ -455,13 +456,19 @@ def _check_voice(sections: dict[str, Any]) -> None:
 
 # A name pasted from a web page carries its HTML escaping: "AT&amp;T", or a
 # company name with the entity's trailing ";" left behind. Both reach the PDF.
-_ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);")
+_ENTITY = re.compile(r"&(?:([A-Za-z][A-Za-z0-9]*)|#[0-9]+|#[xX][0-9A-Fa-f]+);")
 NAME_FIELDS = ("name", "company", "position", "institution", "area", "degree")
 
 
+def _entities(text: str) -> list[str]:
+    """HTML entities in `text`; "P&L;" is an abbreviation, not an entity."""
+    return [m.group(0) for m in _ENTITY.finditer(text)
+            if m.group(1) is None or m.group(1) + ";" in html.entities.html5]
+
+
 def _check_entities(cv: dict[str, Any]) -> None:
-    bad = [(path, text, "HTML entity " + ", ".join(_ENTITY.findall(text)))
-           for path, text in _strings(cv) if _ENTITY.search(text)]
+    bad = [(path, text, "HTML entity " + ", ".join(_entities(text)))
+           for path, text in _strings(cv) if _entities(text)]
     names = [(path, text) for path, text in _strings(cv)
              if path == "cv.name" or (path.startswith("cv.sections.")
                                       and path.rsplit(".", 1)[-1] in NAME_FIELDS)]
@@ -469,7 +476,7 @@ def _check_entities(cv: dict[str, Any]) -> None:
         # A project name renders as "[**name**](url) | tech"; read the name.
         m = re.match(r"\[\*\*(.*?)\*\*\]", text)
         if (m.group(1) if m else text).rstrip().endswith(";") \
-                and not _ENTITY.search(text):
+                and not _entities(text):
             bad.append((path, text, 'name ends in a stray ";"'))
     if not bad:
         return

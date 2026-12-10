@@ -192,7 +192,9 @@ class CheckEntities(unittest.TestCase):
     def test_plain_ampersand_and_inner_semicolon_pass(self):
         generate.to_rendercv(dict(
             CFG, experience=[dict(ROLE, company="Procter & Gamble",
-                                  bullets=["Owned R&D tooling; cut build time 30%."])]),
+                                  bullets=["Owned R&D tooling; cut build time 30%.",
+                                           "Owned the P&L; grew revenue 20%.",
+                                           "Led R&D; shipped 3 products."])]),
             {})
 
 

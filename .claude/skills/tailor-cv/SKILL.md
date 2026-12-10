@@ -204,3 +204,10 @@ private: never name a client in a file that gets committed.
   quotes and zero-width characters; a non-Latin lookalike (Cyrillic `а` in "Manager")
   makes the keyword unmatchable to an ATS. The build folds the invisible ones and
   hard-fails on lookalikes - if it does, retype the word rather than pasting again.
+- **Write in the CV voice: implied first person, an action verb plus the result.**
+  `generate.py` hard-fails the build on a bullet or summary holding a first-person
+  pronoun (I, me, my, mine, myself), a "so that" or ", so" explanation clause, or a
+  hedge ("prototype only", "not used in production", "tried", "experimented"), and
+  on a stray HTML entity or a name ending in `;`. Leave a hedged fact out or state
+  what it was used for; never reword just to dodge the pattern. Mixed tense inside a
+  past role is not gated - the credibility review owns it.

@@ -79,6 +79,7 @@ bin/career apply set <vacancy-id> --chased   # record a chase against that posti
 bin/career apply followup                    # what's due to chase
 bin/career apply refer <company> --via <name>   # record a referral asked (--id <vacancy-id> for one posting)
 bin/career apply outcome ref-1 referred       # what came of it: asked|referred|declined|no-reply
+bin/career apply referrals                    # the referrals recorded
 bin/career apply week                        # the weekly number: applications sent + referrals asked this ISO week
 ```
 

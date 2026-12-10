@@ -84,10 +84,7 @@ class NotBuiltFailsLoudly(Base):
         snap = self.home.snapshot()
         for verb in (("cv", "ats"), ("cv", "match", "baseline", str(snap))):
             with self.subTest(verb=verb[1]):
-                p = self.home.run(*verb)
-                self.assertEqual(p.returncode, 1, p.stdout)
-                self.assertIn("build baseline first", p.stderr)
-                self.assertIn(f"build/{clihome.CLIENT}/baseline", p.stderr)
+                self.check(*verb)
 
     def test_a_different_variant_names_that_variant(self):
         self.home.snapshot()

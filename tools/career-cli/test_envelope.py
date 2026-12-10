@@ -9,25 +9,35 @@ This suite exists so the next verb added cannot regress it silently.
 Run:  python3 -m unittest discover -s tools/career-cli
 """
 import json
+import os
+import re
 import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
+import clihome
+
 ROOT = Path(__file__).resolve().parents[2]
 CAREER = ROOT / "bin" / "career"
+CV = ROOT / "bin" / "cv"
 ENVELOPE_KEYS = {"ok", "lane", "verb", "client", "data", "error"}
 
 # Every implemented verb in CONTRACT.md's lane table, with arguments chosen to
-# fail fast: an unknown client trips require_client_dir (linkedin) or the
-# missing-build guard (cv) before anything touches the network or a browser.
+# fail fast: an unknown client trips require_client_dir before anything touches
+# the network, a browser or RenderCV. `doctor` sits outside the lane grammar
+# and gets its own test below. test_the_table_is_every_verb keeps this list
+# and the contract the same set.
 NOPE = ["-c", "__no_such_client__"]
 VERBS = [
+    ("cv", "build", []),
     ("cv", "ats", []),
     ("cv", "match", ["baseline", "/nonexistent.txt"]),
     ("cv", "lint", []),
     ("cv", "letter", ["captures/nope"]),
     ("cv", "version", ["baseline", "captures/nope"]),
+    ("cv", "verdict", ["v1", "rejected"]),
+    ("cv", "prep", ["captures/nope"]),
     ("linkedin", "capture", []),
     ("linkedin", "diff", []),
     ("linkedin", "audit", []),
@@ -36,8 +46,19 @@ VERBS = [
     ("linkedin", "benchmark", []),
     ("apply", "list", []),
     ("apply", "add", ["captures/nope"]),
+    ("apply", "set", ["EX-1", "--status", "sent"]),
+    ("apply", "followup", []),
     ("jd", "add", ["captures/nope"]),
 ]
+
+
+def contract_verbs():
+    """(lane, verb) for every implemented verb in CONTRACT.md's lane table."""
+    text = (ROOT / "docs" / "CONTRACT.md").read_text(encoding="utf-8")
+    out = set()
+    for lane, implemented in re.findall(r"^\s*\| `(\w+)` \| ([^|]*)\|", text, re.M):
+        out |= {(lane, v) for v in re.findall(r"`(\w+)`", implemented)}
+    return out
 
 
 def run(*args):
@@ -64,6 +85,11 @@ class EveryVerbAnswersWithAnEnvelope(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.cdir, ignore_errors=True)
+
+    def test_the_table_is_every_verb(self):
+        # A verb added to bin/career and the contract but not here would
+        # escape every check in this class.
+        self.assertEqual({(lane, verb) for lane, verb, _ in VERBS}, contract_verbs())
 
     def test_error_paths_are_parseable_envelopes(self):
         for lane, verb, extra in VERBS:
@@ -107,43 +133,149 @@ class EveryVerbAnswersWithAnEnvelope(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
 
 
-@unittest.skipUnless((ROOT / "clients" / ".default").exists(),
-                     "needs a real client; clients/ is private and absent in CI")
-class CvLaneSuccessPayloads(unittest.TestCase):
-    """The happy paths, which need a built CV. Skipped in CI by design - the
-    clients/ tree is never committed (PRIVATE.md)."""
+def envelope(test, p, lane, verb):
+    """The one JSON object on stdout, checked for shape; returns it."""
+    try:
+        env = json.loads(p.stdout)
+    except json.JSONDecodeError:
+        test.fail(f"{lane} {verb} --json wrote non-JSON to stdout: {p.stdout[:200]!r}")
+    test.assertEqual(set(env), ENVELOPE_KEYS)
+    test.assertEqual((env["lane"], env["verb"]), (lane, verb))
+    return env
 
-    @classmethod
-    def setUpClass(cls):
-        cls.client = (ROOT / "clients" / ".default").read_text().strip()
-        cls.md = next((ROOT / "build" / cls.client / "baseline").glob("*_CV.md"), None)
-        if cls.md is None:
-            raise unittest.SkipTest("no built CV - run: career cv build")
+
+class HomeCase(unittest.TestCase):
+    def setUp(self):
+        self.home = clihome.Home()
+        self.addCleanup(self.home.cleanup)
+
+    def fake_profile_snapshot(self):
+        snap = self.home.client_dir / "captures" / "2999-01-01T00-00-00Z"
+        (snap / "raw").mkdir(parents=True)
+        (snap / "raw" / "profile.txt").write_text("Ada Lovelace\nSenior Software Engineer\n")
+        (snap / "manifest.json").write_text(json.dumps(
+            {"target": "example", "captured_at": "2999-01-01T00:00:00+00:00",
+             "tool": "li-scrape", "kind": "profile", "pages": ["profile.txt"]}))
+        return snap
+
+
+class CvLaneFailuresCarryTheToolsOwnMessage(HomeCase):
+    """#74: a generic "cv <verb> failed" inside a valid envelope looks like an
+    answer. Usage errors exit 2, operational failures 1, and error.message says
+    what actually went wrong."""
+
+    def test_ats_before_a_build_names_the_missing_build(self):
+        p = self.home.run("cv", "ats", "baseline", "--json")
+        env = envelope(self, p, "cv", "ats")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn(f"build/{clihome.CLIENT}/baseline", env["error"]["message"])
+
+    def test_match_without_a_jd_is_a_usage_error(self):
+        p = self.home.run("cv", "match", "baseline", "--json")
+        env = envelope(self, p, "cv", "match")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("usage: career cv match", env["error"]["message"])
+
+    def test_match_with_an_unreadable_jd_says_which_file(self):
+        self.home.fake_build()
+        p = self.home.run("cv", "match", "baseline", "/nonexistent-jd.txt", "--json")
+        env = envelope(self, p, "cv", "match")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("/nonexistent-jd.txt", env["error"]["message"])
+
+    def test_an_unknown_cv_verb_is_a_usage_error(self):
+        p = self.home.run("cv", "bogus", "--json")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("usage", envelope(self, p, "cv", "bogus")["error"]["message"])
+
+    def test_building_a_variant_with_no_file_is_a_usage_error(self):
+        p = self.home.run("cv", "build", "nope-variant", "--json")
+        env = envelope(self, p, "cv", "build")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("variants/nope-variant.yml", env["error"]["message"])
+
+    def test_bin_cv_is_the_cv_lane(self):
+        # The alias resolves nothing itself: same exit codes, same envelope.
+        env = {**os.environ, "CAREER_KIT_HOME": str(self.home.path)}
+        p = subprocess.run([str(CV), "bogus", "-c", clihome.CLIENT], capture_output=True,
+                           text=True, timeout=60, cwd=ROOT, env=env)
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.home.fake_build()
+        p = subprocess.run([str(CV), "-c", clihome.CLIENT, "ats", "--json"],
+                           capture_output=True, text=True, timeout=60, cwd=ROOT, env=env)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertTrue(envelope(self, p, "cv", "ats")["ok"])
+
+
+class CvLaneSuccessPayloads(HomeCase):
+    """The happy paths, on a fabricated home: a built CV is a file on disk, so
+    none of these needs RenderCV."""
 
     def test_ats_returns_the_markdown_an_ats_parser_sees(self):
-        env = json.loads(run("cv", "ats", "--json").stdout)
+        out = self.home.fake_build()
+        p = self.home.run("cv", "ats", "--json")
+        env = envelope(self, p, "cv", "ats")
+        self.assertEqual(p.returncode, 0, p.stderr)
         self.assertTrue(env["ok"])
-        self.assertEqual(env["data"]["markdown"].strip(),
-                         self.md.read_text().strip())
+        self.assertEqual(env["data"]["markdown"], (out / "Ada_Lovelace_CV.md").read_text())
 
     def test_lint_emits_exactly_one_envelope_on_its_success_path(self):
         # The bad-client row in the table above short-circuits before the
         # fallthrough, so only a real client reaches the branch that broke.
-        p = run("cv", "lint", "--json")
+        self.fake_profile_snapshot()
+        p = self.home.run("cv", "lint", "--json")
         self.assertEqual(len(p.stdout.strip().splitlines()), 1, p.stdout)
-        self.assertTrue(json.loads(p.stdout)["ok"])
+        self.assertTrue(envelope(self, p, "cv", "lint")["ok"])
+        self.assertIn(p.returncode, (0, 1), p.stderr)     # 1 = found problems
 
     def test_match_returns_missing_keywords_as_a_list(self):
-        jd = ROOT / "build" / "_envelope_test_jd.txt"
+        self.home.fake_build()
+        jd = self.home.path / "jd-words.txt"
         jd.write_text("kubernetes zzzznotaword\n")
-        try:
-            env = json.loads(run("cv", "match", "baseline", str(jd), "--json").stdout)
-        finally:
-            jd.unlink(missing_ok=True)
+        p = self.home.run("cv", "match", "baseline", str(jd), "--json")
+        env = envelope(self, p, "cv", "match")
+        self.assertEqual(p.returncode, 0, p.stderr)
         self.assertTrue(env["ok"])
         self.assertIsInstance(env["data"]["missing"], list)
         self.assertIn("zzzznotaword", env["data"]["missing"])
 
+
+class DoctorAnswersWithTheEnvelope(HomeCase):
+    def test_doctor_is_lane_doctor_verb_check(self):
+        p = self.home.run("doctor", "--json")
+        env = envelope(self, p, "doctor", "check")
+        self.assertTrue(env["ok"])
+        self.assertIn(p.returncode, (0, 1), p.stderr)     # 1 = a check failed
+
+
+class CvBuildRefusal(HomeCase):
+    """generate.py refuses before RenderCV runs, so this needs uv (a repo
+    requirement) but never the render."""
+
+    def test_a_refused_build_carries_the_refusal(self):
+        # generate.py refuses a forbidden claim; the envelope must say which.
+        (self.home.client_dir / "forbidden_claims.yml").write_text(
+            "- phrase: Senior Software Engineer\n  reason: test only\n")
+        p = self.home.run("cv", "build", "--json")
+        env = envelope(self, p, "cv", "build")
+        self.assertEqual(p.returncode, 1, p.stdout)
+        self.assertIn("Senior Software Engineer", env["error"]["message"])
+        self.assertNotEqual(env["error"]["message"], "cv build failed")
+
+
+@unittest.skipUnless(os.environ.get("CAREER_KIT_RENDER") == "1",
+                     "needs RenderCV over the network (uvx fetches it on a cold "
+                     "cache); set CAREER_KIT_RENDER=1 - CI's render job does")
+class CvBuildThroughRenderCV(HomeCase):
+    """The only test here allowed to skip: it renders through RenderCV."""
+
+    def test_build_names_the_pdf_it_wrote(self):
+        p = self.home.run("cv", "build", "--json")
+        env = envelope(self, p, "cv", "build")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        pdf = Path(env["data"]["pdf"])
+        self.assertTrue(pdf.is_file(), pdf)
+        self.assertEqual(pdf.parent, self.home.path / "build" / clihome.CLIENT / "baseline")
 
 if __name__ == "__main__":
     unittest.main()

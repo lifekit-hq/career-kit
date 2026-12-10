@@ -229,8 +229,12 @@ def job_from_arg(arg: str) -> dict:
 
 
 def main_missing(argv):
+    # --json is the form `career cv match --json` reads: the envelope is built
+    # from this list, never from the text below, so rewording it is free.
+    as_json = "--json" in argv
+    argv = [x for x in argv if x != "--json"]
     if len(argv) != 2:
-        print("usage: jd_intel.py --missing <cv-md-file> <jd-file | job-snapshot-dir>",
+        print("usage: jd_intel.py --missing <cv-md-file> <jd-file | job-snapshot-dir> [--json]",
               file=sys.stderr)
         return 2
     try:
@@ -239,8 +243,12 @@ def main_missing(argv):
     except OSError as e:
         print(e, file=sys.stderr)
         return 1
+    missing = missing_from_cv(job, cv_text)
+    if as_json:
+        print(json.dumps({"missing": missing}))
+        return 0
     print("Keywords in JD not found in CV text:")
-    for w in missing_from_cv(job, cv_text):
+    for w in missing:
         print(f"  - {w}")
     return 0
 

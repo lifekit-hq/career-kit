@@ -5,7 +5,7 @@ The verb reference for `bin/career`, moved out of `CLAUDE.md` so the instruction
 `bin/career` is the executor CLI — one precise chunk of career work per verb (JSON envelope via `--json`, exit codes, per-client resolution: `docs/CONTRACT.md`).
 
 ```bash
-bin/career cv build|ats|match [...] [-c client] [--json]  # CV lane (delegates to bin/cv)
+bin/career cv build|ats|match [...] [-c client] [--json]  # CV lane: render, ATS text, JD match
 bin/career cv lint [variant] [-c client]  # cross-check CV vs latest LinkedIn snapshot (exit 1 on mismatch)
                                           # headline: the role noun (before the first '|') must match;
                                           # a variant may tailor the modifiers after it (warn, not fail)

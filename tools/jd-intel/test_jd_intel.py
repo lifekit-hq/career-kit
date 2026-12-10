@@ -254,6 +254,21 @@ class MissingFromCv(unittest.TestCase):
             self.assertIn("  - rust", buf.getvalue())
             self.assertNotIn("  - python", buf.getvalue())
 
+    def test_json_gives_the_same_words_as_a_list(self):
+        # `career cv match --json` builds its envelope from this, so the text
+        # form above can be reworded without changing what an agent reads.
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as d:
+            cv, jd = Path(d) / "cv.md", Path(d) / "jd.txt"
+            cv.write_text("Python.")
+            jd.write_text("Python and Rust.\n")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = jd_intel.main(["--missing", str(cv), str(jd), "--json"])
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(buf.getvalue()), {"missing": ["rust"]})
+
     def test_a_missing_file_is_an_operational_failure(self):
         import contextlib
         import io

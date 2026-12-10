@@ -1,65 +1,24 @@
 #!/usr/bin/env bash
-# career-kit driver: generate RenderCV input -> render -> ATS-check a variant.
+# Back-compat alias for the cv lane: `cv <args>` is `career cv <args>`.
 #
-#   cv build [variant] [-c client]   merge YAML (uv) and render PDF (RenderCV)
-#   cv ats   [variant] [-c client]   print the text an ATS parser sees (.md)
-#   cv match [variant] <jd> [-c client]   report JD words missing from the CV
+#   cv build [variant] [-c client]          merge YAML and render the PDF
+#   cv ats   [variant] [-c client]          print the text an ATS parser sees
+#   cv match [variant] <jd> [-c client]     report JD words missing from the CV
 #
-# variant defaults to "baseline"; client defaults to clients/.default. Requires
-# uv (uvx) + internet on first run (RenderCV self-fetches via uvx).
-# $CAREER_KIT_HOME, when set, is the directory holding clients/ and build/.
+# Every cv verb, --json and the exit codes are bin/career's (docs/CONTRACT.md);
+# the client is resolved there, once. The one thing kept from the old driver:
+# with no verb at all, `cv` builds.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DATA="${CAREER_KIT_HOME:-$ROOT}"
-[ -d "$DATA" ] || { echo "CAREER_KIT_HOME is not a directory: $DATA" >&2; exit 2; }
-BUILD="$DATA/build"
-RENDERCV=(uvx --from "rendercv[full]" rendercv)
 
-# Pull an optional -c/--client flag out of the args (from anywhere on the line).
-client=""
-args=()
-while [ $# -gt 0 ]; do
-  case "$1" in
-    -c|--client) client="${2:?-c needs a client name}"; shift 2 ;;
-    *) args+=("$1"); shift ;;
+skip=0
+for a in "$@"; do
+  if [ "$skip" = 1 ]; then skip=0; continue; fi
+  case "$a" in
+    -c|--client) skip=1 ;;
+    -*) ;;
+    *) exec "$ROOT/bin/career" cv "$@" ;;
   esac
 done
-set -- "${args[@]}"
-[ -n "$client" ] || client="$(cat "$DATA/clients/.default" 2>/dev/null || true)"
-# No fallback on purpose: a guessed client builds a CV for the wrong person,
-# and a name hardcoded here would be a real identity in a public repo.
-[ -n "$client" ] || { echo "no client: pass -c <name>, or write one into clients/.default" >&2; exit 2; }
-
-cmd="${1:-build}"
-variant="${2:-baseline}"
-out="$BUILD/$client/$variant"            # per-client, per-variant output folder
-
-# The ATS Markdown of the built variant, or nothing. `|| true`: under pipefail a
-# failing ls would end the script silently (exit 2) before the "build first"
-# message below could say anything.
-md_path() { ls "$out"/*_CV.md 2>/dev/null | head -1 || true; }
-
-case "$cmd" in
-  build)
-    uv run "$ROOT/generate.py" "$variant" -c "$client" >/dev/null
-    "${RENDERCV[@]}" render "$BUILD/$client/$variant.rendercv.yaml" \
-        --output-folder "$out" >/dev/null
-    # RenderCV's Markdown template drops custom connections (the LinkedIn link).
-    uv run "$ROOT/generate.py" "$variant" -c "$client" --patch-ats >/dev/null
-    echo "→ $(ls "$out"/*_CV.pdf 2>/dev/null | head -1)"
-    ;;
-  ats)
-    md="$(md_path)"; [ -n "$md" ] || { echo "build $variant first (no $out/*_CV.md)" >&2; exit 1; }
-    cat "$md"
-    ;;
-  match)
-    jd="${3:?usage: cv match <variant> <jd-file-or-job-snapshot>}"
-    md="$(md_path)"; [ -n "$md" ] || { echo "build $variant first (no $out/*_CV.md)" >&2; exit 1; }
-    python3 "$ROOT/tools/jd-intel/jd_intel.py" --missing "$md" "$jd"
-    ;;
-  *)
-    echo "usage: cv {build|ats|match} [variant] [jd-file] [-c client]" >&2
-    exit 1
-    ;;
-esac
+exec "$ROOT/bin/career" cv build "$@"

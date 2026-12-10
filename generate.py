@@ -11,7 +11,7 @@ rendering — we own the one-profile/many-variants layer it lacks.
     uv run generate.py [variant] [-c client]   # -> build/<client>/<variant>.rendercv.yaml
 
 Render it with:  rendercv render build/<client>/<variant>.rendercv.yaml
-(bin/cv does both.)
+(`career cv build` does both.)
 
 Design contract (per client, under clients/<client>/):
   profile.yml   = the scaffold (facts stated once): who/where/when, contact,
@@ -42,8 +42,8 @@ def data_root() -> Path:
 
     clients/ and build/ resolve under it. Pointing it outside the checkout keeps
     every private byte out of the repo's reach, with no symlinks to forget (and
-    a symlink is not matched by a directory-only ignore rule). bin/career and
-    bin/cv resolve it the same way.
+    a symlink is not matched by a directory-only ignore rule). bin/career
+    resolves it the same way.
     """
     home = os.environ.get("CAREER_KIT_HOME", "")
     if not home:

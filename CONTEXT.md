@@ -70,6 +70,10 @@ The review step of `tailor-cv` that checks every CV and letter claim against the
 **Credibility review**:
 The review step of `tailor-cv` that enforces the writing rules (problem and decision before framework feature).
 
+**Application folder**:
+`applications/<company>/<application-id>-<title>/` under the client: one application to one posting, holding `VERSIONS.md` and its **Cuts**. The application id is the **Vacancy id**, or `<vacancy-id>-<n>` for a reapplication, the same id as its ledger row.
+_Avoid_: application (alone); the **Application ledger** is the record of what was sent, not the folder.
+
 **Application ledger**:
 `applications.yml`, the record of applications sent or drafted, one row per posting with a status and derived days-quiet and chase count, plus the **Referrals** asked under `referrals:`.
 
@@ -92,7 +96,8 @@ The count `apply week` reports for one ISO week (Monday to Sunday): applications
 - A **Client** has one **Profile** (Truth), many **Variants** (Framing) and a shared **Look**; `generate.py` merges them into a RenderCV input.
 - A **Variant** is built into a **Built CV**, which yields the **ATS text**.
 - A **Job snapshot** is the input of `cv match`, `cv letter`, `cv version`, `cv prep`, `apply add` and `linkedin keywords` (every job snapshot of the client, or one with `--job`), and names the application for `cv verdict --jd`.
-- `cv version` freezes a **Cut** from a **Variant** and a **Job snapshot**, under one application folder keyed by the **Vacancy id**.
+- `cv version` freezes a **Cut** from a **Variant** and a **Job snapshot**, under one **Application folder** keyed by the **Vacancy id**.
+- An **Application folder** and its **Application ledger** row share one id; a reapplication's folder and row are both `<vacancy-id>-<n>`.
 - A **Cut** gets one **Verdict** after the **Grounding review** and **Credibility review**; **Forbidden claims** block a build before it is frozen.
 - An **Application ledger** row is keyed by a **Vacancy id**, names the **Cut** sent and has one **Application status**.
 - A **Referral** sits in the same **Application ledger** and may name the **Vacancy id** it targets; the **Weekly number** counts both from the dates the ledger stamps.

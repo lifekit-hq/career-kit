@@ -141,6 +141,9 @@ class KeywordsAreRequirementsOnly(Base):
         self.home.fake_build()
         p = self.home.run("linkedin", "keywords", "--job", "no-such-snapshot", "--json")
         self.assertEqual(p.returncode, 2)
+        msg = self.env(p)["error"]["message"]
+        self.assertIn("no such job snapshot: no-such-snapshot - tried:", msg)
+        self.assertIn("captures/no-such-snapshot", msg)
 
 
 class LetterFactsIncludeProjects(Base):

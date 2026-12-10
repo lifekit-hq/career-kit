@@ -40,6 +40,7 @@ JDADD="$ROOT/tools/jd-add/jd_add.py"
 VERSION="$ROOT/tools/career-version/career_version.py"
 VERDICT="$ROOT/tools/career-verdict/career_verdict.py"
 PREP="$ROOT/tools/career-prep/career_prep.py"
+APPLICATION="$ROOT/tools/career-application/career_application.py"
 RENDERCV=(uvx -q --from "rendercv[full]" rendercv)   # self-fetches on first run
 
 client="" json=0
@@ -452,10 +453,10 @@ case "$lane" in
         done
         jobsnaps=()
         if [ -n "$onejob" ]; then
-          for c in "$onejob" "$DATA/clients/$client/$onejob" "$DATA/clients/$client/captures/$onejob"; do
-            [ -d "$c" ] && { jobsnaps=("$c"); break; }
-          done
-          [ "${#jobsnaps[@]}" -ge 1 ] || usage_fail "no such job snapshot: $onejob"
+          # What a snapshot argument may look like is career_application's call.
+          found="$(python3 "$APPLICATION" snapshot "$DATA/clients/$client" "$onejob" 2>&1)" \
+            || usage_fail "$found"
+          jobsnaps=("$found")
         else
           mapfile -t jobsnaps < <(snapshots job)
           [ "${#jobsnaps[@]}" -ge 1 ] || fail "no job snapshots for $client - run: career linkedin jd <jobs-url>"

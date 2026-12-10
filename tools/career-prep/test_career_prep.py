@@ -9,8 +9,8 @@ from pathlib import Path
 
 import career_prep as cp
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "career-version"))
-import career_version                                       # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "career-application"))
+import career_application                                   # noqa: E402
 
 JOB = {"schema": "li-scrape-job/1", "jobId": "EX-1", "title": "Platform Engineer",
        "company": "Example Corp", "location": "Riverton",
@@ -55,7 +55,7 @@ class Base(unittest.TestCase):
         d = self.app() / f"v{n}"
         d.mkdir(parents=True)
         (d / "REVIEW.md").write_text(review_text if review_text is not None else
-                                     career_version.review_skeleton(n, "2026-09-07", "acme", "s"))
+                                     career_application.review_skeleton(n, "2026-09-07", "acme", "s"))
 
 
 class Stories(Base):

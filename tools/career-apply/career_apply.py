@@ -19,6 +19,9 @@ never restates by hand what the capture already knows. The row's `id` is the
 posting's own vacancy id (`jobId`), the one thing that tells two live postings
 of the same role apart and the thing a human already types when chasing; a
 capture without one needs an explicit `--id`, never a guessed counter.
+`--version vN` names a cut `career cv version` froze for this posting; one
+that does not exist is refused. Snapshot, job.json and id rules live in
+tools/career-application.
 
 A referral (`refer`) is a request to a person to refer the client to an
 employer, kept in the same file under `referrals:`. It is not a posting, so it
@@ -41,6 +44,9 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "career-application"))
+import career_application as ca                  # noqa: E402
 
 SCHEMA = "career-apply/1"
 LEDGER = "applications.yml"
@@ -66,8 +72,9 @@ FOLLOWUP_DAYS = 7
 OUTCOMES = ("asked", "referred", "declined", "no-reply")
 
 
-class Usage(Exception):
-    """Bad arguments - exit 2, per docs/CONTRACT.md."""
+# Bad arguments - exit 2, per docs/CONTRACT.md. One class for every verb on the
+# application path, so `cv version` reading this ledger fails the same way.
+Usage = ca.Usage
 
 
 def load(client_dir: Path) -> dict:
@@ -116,27 +123,6 @@ def save(client_dir: Path, doc: dict) -> None:
         encoding="utf-8")
 
 
-def row_id(apps: list, job: dict, explicit, reapply: bool) -> str:
-    """The vacancy id from the capture (or --id when the capture has none).
-    A second row for the same posting is refused: it is almost always the
-    same application recorded twice. A genuine re-application says so with
-    --reapply and gets a suffixed id, so the first row stays intact."""
-    base = explicit or job.get("jobId")
-    if not base:
-        raise Usage("this capture has no vacancy id (jobId) - pass --id <value>")
-    base = str(base)
-    used = {a.get("id") for a in apps}
-    if base not in used:
-        return base
-    if not reapply:
-        raise Usage(f"application {base!r} is already recorded - see: career apply "
-                    "list; pass --reapply if this is a genuine second application")
-    n = 2
-    while f"{base}-{n}" in used:
-        n += 1
-    return f"{base}-{n}"
-
-
 _COMPANY_SUFFIX = {"inc", "ltd", "llc", "gmbh", "plc", "corp", "corporation",
                    "limited", "co", "company", "sa", "bv", "ag"}
 _TITLE_ALIASES = {"sr": "senior", "jr": "junior", "eng": "engineer",
@@ -176,20 +162,6 @@ def duplicates_of(apps: list, job: dict, new_id: str) -> list:
             and norm_title(a.get("role")) == title]
 
 
-def read_job(snap: Path) -> dict:
-    """Company/role/source straight from the capture, so the ledger cannot
-    disagree with the evidence it points at."""
-    p = snap / "job.json"
-    if not p.is_file():
-        return {}
-    try:
-        j = json.loads(p.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {}
-    return {k: j.get(k) for k in ("title", "company", "location", "jobId", "source")
-            if j.get(k)}
-
-
 def parse_date(s: str, field: str) -> str:
     try:
         return date.fromisoformat(s).isoformat()
@@ -221,16 +193,8 @@ def days_quiet(entry: dict, today: str):
 
 def cmd_add(args) -> dict:
     client_dir = Path(args.client_dir)
-    # Accept whatever the user has to hand: the path `career linkedin jd`
-    # printed, a client-relative one, or the bare capture timestamp.
-    snap = next((c for c in (Path(args.jd), client_dir / args.jd,
-                             client_dir / "captures" / args.jd) if c.is_dir()), None)
-    if snap is None:
-        raise Usage(f"no such job snapshot: {args.jd}")
-    job = read_job(snap)
-    if not job:
-        raise Usage(f"{snap} has no readable job.json - is it a job capture? "
-                    "(career linkedin jd <url>)")
+    snap = ca.resolve_snapshot(client_dir, args.jd)
+    job = ca.load_job(snap)
 
     if args.status not in ADD_STATUSES:
         raise Usage(f"--status for add is one of {', '.join(ADD_STATUSES)}; "
@@ -248,14 +212,15 @@ def cmd_add(args) -> dict:
                 (date.fromisoformat(applied) + timedelta(days=FOLLOWUP_DAYS)).isoformat())
 
     doc = load(client_dir)
-    try:
-        rel = str(snap.resolve().relative_to(client_dir.resolve()))
-    except ValueError:
-        rel = str(snap.resolve())
+    # The row id and the cut folder are the same application id, so the cut
+    # named by --version is looked up where `cv version` froze it.
+    row = ca.ledger_id(doc["applications"], ca.vacancy_id(job, args.id), args.reapply)
+    if args.version:
+        ca.Application.of(client_dir, job, row).cut(args.version)
 
     entry = {
-        "id": row_id(doc["applications"], job, args.id, args.reapply),
-        "jd": rel,
+        "id": row,
+        "jd": ca.client_relative(client_dir, snap),
         "company": job.get("company"),
         "role": job.get("title"),
         "source": job.get("source"),

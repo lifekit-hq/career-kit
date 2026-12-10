@@ -20,23 +20,23 @@ tool gathers, the calling skill and the client supply the judgement.
                plus the questions every hiring conversation should settle
 
 The REVIEW.md is that of the latest frozen cut of this posting (`career cv
-version`), or the one named by --version; a posting with no frozen cut simply
-has no review points.
+version`; a reapplication's folder over the first), or the one named by
+--version; a posting with no frozen cut simply has no review points. Reading
+the snapshot and the record is tools/career-application's.
 
 Exit codes: 0 = ok, 1 = operational failure, 2 = usage error.
 """
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-for sub in ("", "tools/jd-intel", "tools/career-letter", "tools/career-version"):
+for sub in ("", "tools/jd-intel", "tools/career-letter", "tools/career-application"):
     sys.path.insert(0, str(ROOT / sub))
 
+import career_application as ca                    # noqa: E402
 import career_letter                               # noqa: E402
-import career_version                              # noqa: E402
 import generate                                    # noqa: E402
 import jd_intel                                    # noqa: E402
 
@@ -86,13 +86,7 @@ GENERIC_TERMS = {"build", "building", "builds", "develop", "developing", "design
                  "leading", "collaborate", "understand", "knowledge", "familiarity",
                  "proficiency", "responsible", "contribute", "participate"}
 
-# The skeleton's own lines are instructions, not review points.
-_SKELETON_LINES = {l.strip() for l in
-                   career_version.review_skeleton(0, "", "", "").splitlines()}
-
-
-class Usage(Exception):
-    """Bad arguments - exit 2."""
+Usage = ca.Usage                                   # bad arguments - exit 2
 
 
 def stories(cfg: dict, wanted: set) -> list:
@@ -114,38 +108,13 @@ def stories(cfg: dict, wanted: set) -> list:
     return rows
 
 
-def review_points(text: str) -> dict:
-    """What the reviewer actually wrote: the lines of REVIEW.md that are not the
-    skeleton's instructions, headings or blanks, tagged by section."""
-    section, points, verdict = "", [], ""
-    for raw in text.splitlines():
-        line = raw.strip()
-        if line.startswith("## "):
-            section = line[3:].strip()
-            continue
-        if (not line or line.startswith("#") or line in _SKELETON_LINES
-                or re.match(r"Variant: .*JD snapshot: ", line)):
-            continue
-        if re.match(r"(?i)verdict:\s*\S", line):
-            verdict = line.split(":", 1)[1].strip()
-        elif section and not re.match(r"(?i)verdict:\s*$", line):
-            points.append({"section": section, "text": line.lstrip("-* ").strip()})
-    return {"points": points, "verdict": verdict}
-
-
 def find_review(client_dir: Path, job: dict, explicit_id, version):
-    """(version, path) of the frozen cut's REVIEW.md, or None."""
+    """(version, path) of the posting's frozen cut's REVIEW.md, or None."""
     try:
-        app = career_version.application_dir(client_dir, job, explicit_id)
-    except career_version.Usage:
+        app = ca.Application.latest(client_dir, job, explicit_id)
+    except ca.Usage:
         return None
-    if version:
-        cands = [(version, app / version / career_version.REVIEW)]
-    else:
-        done = sorted((int(p.name[1:]), p) for p in app.glob("v*")
-                      if p.is_dir() and p.name[1:].isdigit())
-        cands = [(f"v{n}", p / career_version.REVIEW) for n, p in reversed(done)]
-    return next(((v, p) for v, p in cands if p.is_file()), None)
+    return app.review(version)
 
 
 def questions(job: dict) -> list:
@@ -166,14 +135,9 @@ def questions(job: dict) -> list:
 def build(profile_path: Path, snap: Path, variant_path=None, cv_md=None,
           version=None, explicit_id=None) -> dict:
     client_dir = profile_path.parent
-    snap = next((c for c in (snap, client_dir / snap, client_dir / "captures" / snap)
-                 if c.is_dir()), snap)
-    job = jd_intel.load_job(snap)
-    if not job:
-        raise Usage(f"{snap} has no readable job.json - is it a job capture? "
-                    "(career linkedin jd <url>)")
-    if version and not re.fullmatch(r"v[1-9]\d*", version):
-        raise Usage(f"--version must look like v1, v2, ..., got {version!r}")
+    job = ca.load_job(ca.resolve_snapshot(client_dir, snap))
+    if version:
+        ca.check_version(version, "--version")
     cfg = career_letter.merged_cv(profile_path, variant_path)
     text = career_letter.cv_text(cfg, cv_md)
     wanted = set(jd_intel.requirement_tokens(job))
@@ -182,7 +146,7 @@ def build(profile_path: Path, snap: Path, variant_path=None, cv_md=None,
         raise Usage(f"no {version}/REVIEW.md for this posting - see: career cv version")
     if found:
         review = {"version": found[0],
-                  **review_points(found[1].read_text(encoding="utf-8"))}
+                  **ca.review_points(found[1].read_text(encoding="utf-8"))}
     pack = {
         "job": {k: job.get(k) for k in ("title", "company", "location", "source")},
         "applicant": {k: cfg.get(k) for k in ("name", "headline", "location")},

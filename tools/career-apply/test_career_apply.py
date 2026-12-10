@@ -38,6 +38,13 @@ class Base(unittest.TestCase):
     def add(self, *extra):
         return self.run_cli("add", str(self.client), str(self.snap), *extra)
 
+    def cut(self, version, application_id="4437630034"):
+        """A frozen cut of this posting, where `career cv version` puts it."""
+        d = (self.client / "applications" / "pardgroup"
+             / f"{application_id}-social-media-manager" / version)
+        d.mkdir(parents=True)
+        return d
+
 
 class Add(Base):
     def test_company_and_role_come_from_the_capture_not_by_hand(self):
@@ -87,10 +94,28 @@ class Add(Base):
         self.assertEqual(d["added"]["id"], "acme-2026-09")
 
     def test_the_frozen_version_that_was_sent_is_recorded_and_listed(self):
+        self.cut("v2")
         _, d = self.add("--variant", "pardgroup", "--version", "v2")
         self.assertEqual(d["added"]["version"], "v2")
         _, d = self.run_cli("list", str(self.client))
         self.assertEqual(d["applications"][0]["version"], "v2")
+
+    def test_a_version_that_was_never_frozen_for_this_posting_is_refused(self):
+        self.cut("v1")
+        code, _ = self.add("--version", "v2")
+        self.assertEqual(code, 2)
+        code, _ = self.add("--version", "2")
+        self.assertEqual(code, 2)
+        self.assertFalse((self.client / "applications.yml").exists())
+
+    def test_a_reapplication_s_version_is_looked_up_in_its_own_cut_folder(self):
+        self.cut("v1")
+        self.add("--version", "v1")
+        code, _ = self.add("--reapply", "--version", "v1")
+        self.assertEqual(code, 2)          # the first application's v1 is not this one's
+        self.cut("v1", "4437630034-2")
+        _, d = self.add("--reapply", "--version", "v1")
+        self.assertEqual(d["added"]["id"], "4437630034-2")
 
     def test_an_explicit_id_wins_over_the_captures(self):
         _, d = self.add("--id", "custom")

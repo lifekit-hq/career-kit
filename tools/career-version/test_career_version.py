@@ -77,6 +77,27 @@ class Freeze(Base):
         self.assertEqual((self.app / "v1" / "variant.yml").read_text(), "headline: Engineer\n")
         self.assertEqual((self.app / "v2" / "variant.yml").read_text(), "headline: Better\n")
 
+    def test_a_cut_after_the_posting_was_sent_goes_where_the_reapplication_will_be(self):
+        import yaml
+        self.run_cli()
+        ledger = self.client / "applications.yml"
+        ledger.write_text(yaml.safe_dump({"applications": [
+            {"id": "123", "status": "applied", "company": "Acme Corp"}]}))
+        _, d = self.run_cli()
+        self.assertEqual(d["application"], "applications/acme-corp/"
+                         "123-2-software-engineer-privacy-engineering-lawful-access")
+        self.assertEqual(d["version"], "v1")
+        self.assertEqual(d["vacancy_id"], "123")
+
+    def test_an_unknown_snapshot_names_what_was_tried(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = career_version.main([str(self.client), str(self.variant), "nope",
+                                        str(self.build)], today=TODAY)
+        self.assertEqual(code, 2)
+        self.assertIn("no such job snapshot: nope - tried:", err.getvalue())
+        self.assertIn(str(self.client / "captures" / "nope"), err.getvalue())
+
     def test_review_skeleton_has_both_review_sections_and_an_empty_verdict(self):
         self.run_cli()
         review = (self.app / "v1" / "REVIEW.md").read_text()

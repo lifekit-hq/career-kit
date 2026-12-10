@@ -632,10 +632,6 @@ class Week(Base):
         self.assertIn("weekly number 1", buf.getvalue())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Review(Base):
     """#28: response rate by variant and by the sent cut's keyword coverage, on
     a fabricated ledger written by hand the way a real one is read."""
@@ -773,3 +769,7 @@ class Review(Base):
         self.assertNotIn("response rate", out)
         variant_line = next(l for l in out.splitlines() if l.strip().startswith("backend"))
         self.assertTrue(variant_line.rstrip().endswith("answered"), variant_line)
+
+
+if __name__ == "__main__":
+    unittest.main()

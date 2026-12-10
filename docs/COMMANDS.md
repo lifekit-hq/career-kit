@@ -88,7 +88,7 @@ One `tools/<dir>` per verb family, each with its own tests; `bin/career` resolve
 | `linkedin-audit/` | `linkedin audit` |
 | `linkedin-benchmark/` | `linkedin benchmark` |
 | `jd-add/` | `jd add` |
-| `career-apply/` | `apply add`, `apply list`, `apply set`, `apply followup` (the application ledger) |
+| `career-apply/` | `apply add`, `apply list`, `apply set`, `apply followup`, `apply refer`, `apply outcome`, `apply referrals`, `apply week` (the application ledger, referrals and the weekly number) |
 | `career-doctor/` | `doctor` |
 | `career-cli/` | none: contract-level tests over `bin/career` itself (envelope, exit codes, the docs naming every verb, the no-client-identities privacy guard) |
 | `domain-invariants/`, `harness/` | none: the domain-invariant slots for variants and job snapshots; the harness checks, render gate and scorecard |

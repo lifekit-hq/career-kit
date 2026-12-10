@@ -45,7 +45,7 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   `--title`. Read-only. Its manifest differs from the scraper's in two fields:
   `tool` is `career-jd-add` (the scraper's is `li-scrape`), and `pages` is
   `["raw/job.txt"]`, a path under the snapshot (the scraper lists the bare
-  file names in `raw/`). The vacancy id is `ashby-<id8>`,
+  `.txt` file names in `raw/`). The vacancy id is `ashby-<id8>`,
   `lever-<id8>`, or Greenhouse's numeric id; a file has none unless `--id`.
 - **built CV** - a verb that reads the CV text (`cv ats`, `cv match`,
   `cv letter`, `cv prep`, `linkedin keywords`) needs the variant built first and

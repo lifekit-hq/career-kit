@@ -435,3 +435,157 @@ class SameRoleUnderAnotherId(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+class Referrals(Base):
+    """A referral asked of a person, kept in the same ledger (#72). Every name
+    here is invented."""
+
+    def refer(self, *extra):
+        return self.run_cli("refer", str(self.client), *extra)
+
+    def test_a_referral_starts_asked_today_with_a_minted_handle(self):
+        code, d = self.refer("Example Corp", "--via", "Ada Example")
+        self.assertEqual(code, 0)
+        r = d["added"]
+        self.assertEqual((r["id"], r["company"], r["via"], r["asked"], r["outcome"]),
+                         ("ref-1", "Example Corp", "Ada Example", TODAY, "asked"))
+        self.assertIsNone(r["answered"])
+        _, d = self.refer("Other Corp", "--on", "2026-08-20")
+        self.assertEqual((d["added"]["id"], d["added"]["asked"]), ("ref-2", "2026-08-20"))
+
+    def test_the_target_posting_is_carried_as_its_vacancy_id(self):
+        _, d = self.refer("Pardgroup", "--id", "4437630034")
+        self.assertEqual(d["added"]["vacancy"], "4437630034")
+        self.assertEqual(d["warnings"], [])
+
+    def test_a_vacancy_id_recorded_for_another_employer_warns(self):
+        self.add()                                   # 4437630034 is Pardgroup
+        _, d = self.refer("Example Corp", "--id", "4437630034")
+        self.assertEqual(len(d["warnings"]), 1)
+        self.assertIn("Pardgroup", d["warnings"][0])
+
+    def test_asking_the_same_person_about_the_same_employer_twice_warns(self):
+        self.refer("Example Corp", "--via", "Ada Example")
+        _, d = self.refer("Example Corp Ltd", "--via", "ada example")
+        self.assertIn("ref-1", d["warnings"][0])
+        _, d = self.refer("Example Corp", "--via", "Grace Example")
+        self.assertEqual(d["warnings"], [])
+
+    def test_the_outcome_is_updated_and_dated(self):
+        self.refer("Example Corp", "--via", "Ada Example")
+        _, d = self.run_cli("outcome", str(self.client), "ref-1", "referred",
+                            "--on", "2026-08-25")
+        self.assertEqual((d["updated"]["outcome"], d["updated"]["answered"]),
+                         ("referred", "2026-08-25"))
+        _, d = self.run_cli("outcome", str(self.client), "ref-1", "no-reply")
+        self.assertEqual(d["updated"]["answered"], TODAY)
+        _, d = self.run_cli("outcome", str(self.client), "ref-1", "asked")
+        self.assertIsNone(d["updated"]["answered"])
+
+    def test_an_unknown_outcome_or_referral_is_a_usage_error(self):
+        self.refer("Example Corp")
+        self.assertEqual(self.run_cli("outcome", str(self.client), "ref-1", "maybe")[0], 2)
+        self.assertEqual(self.run_cli("outcome", str(self.client), "ref-9", "declined")[0], 2)
+        self.assertEqual(self.refer("Example Corp", "--on", "soon")[0], 2)
+        self.assertEqual(self.refer("  ")[0], 2)
+
+    def test_referrals_lists_and_filters_by_outcome(self):
+        self.refer("Example Corp")
+        self.refer("Other Corp")
+        self.run_cli("outcome", str(self.client), "ref-2", "declined")
+        self.assertEqual(self.run_cli("referrals", str(self.client))[1]["count"], 2)
+        _, d = self.run_cli("referrals", str(self.client), "--outcome", "declined")
+        self.assertEqual([r["id"] for r in d["referrals"]], ["ref-2"])
+        self.assertEqual(self.run_cli("referrals", str(self.client),
+                                      "--outcome", "ghosted")[0], 2)
+
+    def test_referrals_share_the_file_without_touching_applications(self):
+        self.add()
+        self.refer("Example Corp")
+        text = (self.client / "applications.yml").read_text()
+        self.assertIn("referrals:", text)
+        self.assertEqual(self.run_cli("list", str(self.client))[1]["count"], 1)
+
+    def test_a_ledger_without_referrals_keeps_its_shape(self):
+        self.add()
+        self.assertNotIn("referrals", (self.client / "applications.yml").read_text())
+
+    def test_a_hand_written_referral_with_unquoted_dates_loads(self):
+        (self.client / "applications.yml").write_text(
+            "referrals:\n- id: ref-4\n  company: Example Corp\n  asked: 2026-08-18\n"
+            "  outcome: asked\n")
+        _, d = self.run_cli("week", str(self.client), "--on", "2026-08-21")
+        self.assertEqual(d["count"]["referrals"], 1)
+        _, d = self.refer("Other Corp")
+        self.assertEqual(d["added"]["id"], "ref-5")
+
+    def test_referrals_that_is_not_a_list_is_a_usage_error(self):
+        (self.client / "applications.yml").write_text("referrals: nope\n")
+        self.assertEqual(self.run_cli("referrals", str(self.client))[0], 2)
+
+    def test_the_text_output_names_the_handle(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            career_apply.main(["refer", str(self.client), "Example Corp",
+                               "--via", "Ada Example"], today=TODAY)
+        self.assertIn("ref-1", buf.getvalue())
+        self.assertIn("Ada Example", buf.getvalue())
+
+
+class Week(Base):
+    """The weekly number: applications sent plus referrals asked in one ISO
+    week (#72). 2026-08-21 is a Friday in 2026-W34 (Mon 08-17 to Sun 08-23)."""
+
+    def week(self, on=TODAY):
+        return self.run_cli("week", str(self.client), "--on", on)[1]
+
+    def test_an_empty_ledger_counts_zero_for_the_week_holding_the_date(self):
+        d = self.week()
+        self.assertEqual((d["week"], d["from"], d["to"]),
+                         ("2026-W34", "2026-08-17", "2026-08-23"))
+        self.assertEqual(d["count"], {"sent": 0, "referrals": 0, "total": 0})
+
+    def test_sent_applications_and_asked_referrals_count_by_their_date(self):
+        self.add("--applied", "2026-08-17")               # Monday: in
+        self.add("--reapply", "--applied", "2026-08-16")  # Sunday before: out
+        self.run_cli("refer", str(self.client), "Example Corp", "--on", "2026-08-23")
+        self.run_cli("refer", str(self.client), "Other Corp", "--on", "2026-08-24")
+        d = self.week()
+        self.assertEqual([a["id"] for a in d["sent"]], ["4437630034"])
+        self.assertEqual([r["id"] for r in d["referrals"]], ["ref-1"])
+        self.assertEqual(d["count"], {"sent": 1, "referrals": 1, "total": 2})
+
+    def test_an_application_that_moved_on_still_counts_in_its_send_week(self):
+        self.add("--applied", "2026-08-18")
+        self.run_cli("set", str(self.client), "4437630034", "--status", "rejected")
+        self.assertEqual(self.week()["count"]["sent"], 1)
+
+    def test_a_draft_is_not_sent_until_it_goes_out(self):
+        self.add("--status", "drafted")
+        self.assertEqual(self.week()["count"]["sent"], 0)
+        self.run_cli("set", str(self.client), "4437630034", "--status", "sent")
+        self.assertEqual(self.week()["count"]["sent"], 1)    # sent TODAY
+
+    def test_a_referral_counts_in_the_week_it_was_asked_whatever_came_back(self):
+        self.run_cli("refer", str(self.client), "Example Corp", "--on", "2026-08-19")
+        self.run_cli("outcome", str(self.client), "ref-1", "declined", "--on", "2026-08-26")
+        self.assertEqual(self.week()["count"]["referrals"], 1)
+        self.assertEqual(self.week("2026-08-26")["count"]["referrals"], 0)
+
+    def test_the_iso_week_crosses_the_year(self):
+        d = self.week("2027-01-01")
+        self.assertEqual((d["week"], d["from"], d["to"]),
+                         ("2026-W53", "2026-12-28", "2027-01-03"))
+
+    def test_on_defaults_to_today_and_a_bad_date_is_a_usage_error(self):
+        _, d = self.run_cli("week", str(self.client))
+        self.assertEqual(d["week"], "2026-W34")
+        self.assertEqual(self.run_cli("week", str(self.client), "--on", "Sunday")[0], 2)
+
+    def test_the_text_output_carries_the_total(self):
+        self.add()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            career_apply.main(["week", str(self.client)], today=TODAY)
+        self.assertIn("2026-W34", buf.getvalue())
+        self.assertIn("weekly number 1", buf.getvalue())

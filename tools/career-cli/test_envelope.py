@@ -48,6 +48,10 @@ VERBS = [
     ("apply", "add", ["captures/nope"]),
     ("apply", "set", ["EX-1", "--status", "sent"]),
     ("apply", "followup", []),
+    ("apply", "refer", ["Example Corp"]),
+    ("apply", "outcome", ["ref-1", "referred"]),
+    ("apply", "referrals", []),
+    ("apply", "week", []),
     ("jd", "add", ["captures/nope"]),
 ]
 
@@ -238,6 +242,41 @@ class CvLaneSuccessPayloads(HomeCase):
         self.assertTrue(env["ok"])
         self.assertIsInstance(env["data"]["missing"], list)
         self.assertIn("zzzznotaword", env["data"]["missing"])
+
+
+class ApplyLaneReferralsAndWeek(HomeCase):
+    """#72: a referral is recorded and answered through the apply lane, and
+    `apply week` gives the weekly number in the envelope's data."""
+
+    def test_refer_then_outcome_answer_with_the_envelope(self):
+        p = self.home.run("apply", "refer", "Example Corp", "--via", "Ada Example",
+                          "--on", "2026-12-07", "--json")
+        env = envelope(self, p, "apply", "refer")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(env["data"]["added"]["id"], "ref-1")
+        p = self.home.run("apply", "outcome", "ref-1", "referred", "--json")
+        env = envelope(self, p, "apply", "outcome")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(env["data"]["updated"]["outcome"], "referred")
+
+    def test_week_counts_sent_applications_and_referrals_asked(self):
+        snap = self.home.snapshot()
+        self.home.run("apply", "add", str(snap), "--applied", "2026-12-08", "--json")
+        self.home.run("apply", "refer", "Example Corp", "--on", "2026-12-13", "--json")
+        p = self.home.run("apply", "week", "--on", "2026-12-10", "--json")
+        env = envelope(self, p, "apply", "week")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(env["data"]["week"], "2026-W50")
+        self.assertEqual(env["data"]["count"], {"sent": 1, "referrals": 1, "total": 2})
+
+    def test_bad_arguments_are_usage_errors_with_the_tools_message(self):
+        for args, needle in ((("outcome", "ref-9", "referred"), "ref-9"),
+                             (("week", "--on", "Sunday"), "ISO date")):
+            with self.subTest(verb=args[0]):
+                p = self.home.run("apply", *args, "--json")
+                env = envelope(self, p, "apply", args[0])
+                self.assertEqual(p.returncode, 2, p.stdout)
+                self.assertIn(needle, env["error"]["message"])
 
 
 class DoctorAnswersWithTheEnvelope(HomeCase):

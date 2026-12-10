@@ -78,6 +78,12 @@ The ledger row's state: `drafted`, `sent`, `replied`, `interview`, then ending `
 **Chase**:
 A recorded follow-up against a posting (`apply set --chased`), which restarts the follow-up clock; `apply followup` lists what is due.
 
+**Referral**:
+A request to a person (`via`) to refer the client to an employer, optionally for one posting's **Vacancy id**, recorded by `apply refer` in the **Application ledger** under `referrals:`. Its outcome is `asked`, then `referred`, `declined` or `no-reply` (`apply outcome`); its id is a minted `ref-<n>` handle, since a referral is not a posting.
+
+**Weekly number**:
+The count `apply week` reports for one ISO week (Monday to Sunday): applications sent, by their applied date, plus **Referrals** asked, by their asked date.
+
 **Prep pack**:
 `cv prep`: an interview pack with a story per CV claim, the gaps, and questions to ask, inventing nothing.
 
@@ -88,6 +94,7 @@ A recorded follow-up against a posting (`apply set --chased`), which restarts th
 - `cv version` freezes a **Cut** from a **Variant** and a **Job snapshot**, under one application folder keyed by the **Vacancy id**.
 - A **Cut** gets one **Verdict** after the **Grounding review** and **Credibility review**; **Forbidden claims** block a build before it is frozen.
 - An **Application ledger** row is keyed by a **Vacancy id**, names the **Cut** sent and has one **Application status**.
+- A **Referral** sits in the same **Application ledger** and may name the **Vacancy id** it targets; the **Weekly number** counts both from the dates the ledger stamps.
 - Every **Verb** belongs to one **Lane**, takes one **Client**, and answers with the **Envelope** under `--json`.
 
 ## Flagged ambiguities

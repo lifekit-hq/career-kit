@@ -78,13 +78,6 @@ ASK_ALWAYS = [
 
 MAX_TERM_QUESTIONS = 5
 MIN_TERM_LENGTH = 5      # shorter tokens are fragments ("api", "sql"), not topics
-# Verbs every posting uses: "what does build look like on this team" is no question.
-GENERIC_TERMS = {"build", "building", "builds", "develop", "developing", "design",
-                 "designing", "manage", "managing", "support", "supporting", "drive",
-                 "deliver", "delivering", "create", "creating", "maintain",
-                 "maintaining", "improve", "improving", "write", "writing", "lead",
-                 "leading", "collaborate", "understand", "knowledge", "familiarity",
-                 "proficiency", "responsible", "contribute", "participate"}
 
 Usage = ca.Usage                                   # bad arguments - exit 2
 
@@ -126,7 +119,7 @@ def questions(job: dict) -> list:
     seen, terms = set(), []
     for t in jd_intel.tokens(jd_intel.URL.sub(" ", " ".join(jd_intel.requirement_lines(job)))):
         if (len(t) >= MIN_TERM_LENGTH and t not in seen and t not in about_them
-                and t not in career_letter.BOILERPLATE and t not in GENERIC_TERMS):
+                and t not in career_letter.NOT_A_GAP):
             seen.add(t)
             terms.append(t)
     return [ASK_ABOUT_TERM.format(term=t) for t in terms[:MAX_TERM_QUESTIONS]] + ASK_ALWAYS
@@ -152,8 +145,7 @@ def build(profile_path: Path, snap: Path, variant_path=None, cv_md=None,
         "applicant": {k: cfg.get(k) for k in ("name", "headline", "location")},
         "stories": stories(cfg, wanted),
         "story_shape": STORY_SHAPE,
-        "gaps": {"terms": [t for t in jd_intel.missing_from_cv(job, text)
-                           if t not in GENERIC_TERMS],
+        "gaps": {"terms": sorted(career_letter.gap_terms(job, text)),
                  "review": review, "answer_shape": GAP_SHAPE,
                  "review_answer_shape": REVIEW_ANSWER_SHAPE},
         "questions": questions(job),

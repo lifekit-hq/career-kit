@@ -38,15 +38,24 @@ private: never name a client in a file that gets committed.
 ## Steps
 1. **Read the client's ground truth** for constraints and honest framing. Confirm
    the target role with the client (via Denys) if ambiguous.
-2. **List the JD's requirements** before drafting - every stated requirement and
-   named nice-to-have. Each one ends up either matched by the CV or **honestly
-   gapped - never silently omitted**: a requirement the client lacks (a tool, a
-   clearance, years) is never claimed, and in the letter it gets **one
-   forward-facing sentence at most** ("X itself would be new to me; the
-   discipline it demands is what I already bring"), never a paragraph of
-   confession. "I have not done X and I won't pretend" reads as miserable and
-   loses the reader before the evidence; the full honest answer belongs in the
-   interview, where it is asked. Check the finished draft against this list.
+2. **Write the gap list, send it, and stop.** Before any drafting, list every
+   stated requirement and named nice-to-have of the posting, each matched to
+   the `profile.yml` fact that backs it (quote it, with the role key) or marked
+   **MISSING**. Check the list against the posting's requirement terms the
+   baseline lacks: `unevidenced` in `bin/career cv letter <jd-snapshot> -c <client>`
+   (after `bin/career cv build baseline -c <client>`), the same gap terms
+   `cv prep` reports later; a term there that no row covers gets a row. Send the whole list as **one message** to the client (via Denys),
+   asking for each MISSING row whether a real fact backs it, and **stop**: a fact
+   found missing after drafting is the strongest work silently cut, and questions
+   sent in pieces cost the client more than one list. Drafting starts only after
+   the answers are written into the client's `profile.yml` (facts belong there,
+   never in the variant). A row the client confirms is not backed stays MISSING:
+   it is never claimed, and in the letter it gets **one forward-facing sentence
+   at most** ("X itself is new ground; Y, the discipline it rests on, is three
+   years of daily work"), never a paragraph of confession. A confession before
+   the evidence loses the reader; the full honest answer belongs in the
+   interview, where it is asked. Check the finished draft against this list:
+   every row ends matched or honestly gapped, never silently omitted.
 3. **Draft the variant** `clients/<client>/variants/<name>.yml`:
    - `headline`, `summary` — rewritten for the role (prose lives in the variant).
    - `experience_order` — select/order roles by key; drop irrelevant ones.
@@ -57,8 +66,12 @@ private: never name a client in a file that gets committed.
 
    **Writing rules** (the credibility review in step 8 enforces them; write to
    them from the start):
+   - **The CV voice**: implied first person (no I, me, my); each bullet an
+     action verb plus the result; no "so" or "so that" explanation clause; no
+     hedging line ("prototype only", "tried", "experimented"); terse and
+     achievement-led. The cover letter is under 300 words in the same voice.
    - A bullet names the **problem and the decision** before any framework
-     feature. "Built the service that fronts the legacy host so the frontend has
+     feature. "Built the service fronting the legacy host, giving the frontend
      one API surface" beats "built a minimal-API gateway handling routing".
    - **No framework primitive as a headline word.** "Minimal API", "middleware",
      "controller" describe the tutorial version of the work, and one of them
@@ -102,8 +115,8 @@ private: never name a client in a file that gets committed.
    linked repository's code or README contradicts - always fix) vs **style**
    (emphasis, phrasing - judgement). A contradicted claim that comes back in a later
    cut goes into the client's `forbidden_claims.yml` (see Rules). Never apply a
-   suggestion that would fabricate; a genuine gap stays a gap and goes to the
-   letter's honest bridge instead.
+   suggestion that would fabricate; a genuine gap (a row the step-2 answers left
+   MISSING) stays a gap and goes to the letter's honest bridge instead.
 8. **Credibility review** - the pass grounding cannot do, because nothing it
    catches is false. A judge reads the built ATS text from two chairs and reports
    per sentence what each would discount or laugh at:
@@ -148,7 +161,7 @@ private: never name a client in a file that gets committed.
   facts the letter may stand on, the JD language the CV already backs, and the language
   nothing backs. **You** write the prose from that pack - the verb deliberately does not,
   and nothing in the letter may rest on a term in `unevidenced`. The letter is a reason
-  plus evidence in a voice the client would say out loud: no parts bill (cipher names,
+  plus evidence, under 300 words, in the CV voice of step 3: no parts bill (cipher names,
   token formats, monitoring tools belong on the CV, the letter says why they mattered),
   no apology, no defensive framing ("the best evidence I can offer"), no JD phrase
   mirrored into the self-description. The letter is drafted before step 7 (see the order

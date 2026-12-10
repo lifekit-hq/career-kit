@@ -11,6 +11,7 @@ import io
 import json
 import sqlite3
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -18,11 +19,16 @@ import attribution
 
 SCHEMA = """
 CREATE TABLE repos (id INTEGER PRIMARY KEY, upstream_url TEXT, working_path TEXT);
-CREATE TABLE runs (id TEXT PRIMARY KEY, repo_id INTEGER, branch TEXT, status TEXT, created_at INTEGER);
+CREATE TABLE runs (id TEXT PRIMARY KEY, repo_id INTEGER, branch TEXT, status TEXT, created_at INTEGER,
+                   updated_at INTEGER);
 CREATE TABLE step_results (id INTEGER PRIMARY KEY, run_id TEXT, step_name TEXT);
 CREATE TABLE step_rounds (id INTEGER PRIMARY KEY, step_result_id INTEGER, round INTEGER,
                           findings_json TEXT, selected_finding_ids TEXT);
 """
+
+
+def ts(epoch):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
 
 
 def findings(*items):
@@ -48,7 +54,7 @@ class Fixture(unittest.TestCase):
         db.execute("INSERT INTO repos VALUES (2, 'https://github.com/example/other', '/w/other')")
         for run, repo, branch, created in (("r1", 1, "fm/a", 100), ("r2", 1, "fm/b", 200), ("r3", 1, "fm/c", 300),
                                            ("r9", 2, "fm/other", 150)):
-            db.execute("INSERT INTO runs VALUES (?, ?, ?, 'completed', ?)", (run, repo, branch, created))
+            db.execute("INSERT INTO runs VALUES (?, ?, ?, 'completed', ?, ?)", (run, repo, branch, created, created + 50))
         sid = iter(range(1, 20))
 
         def step(run, name, *rounds):
@@ -79,11 +85,14 @@ class Fixture(unittest.TestCase):
             (d / "review.log").write_text(review)
             (d / "test.log").write_text("SECRET-TEST-OUTPUT\n")
         self.hooks = self.dir / "hooks.log.jsonl"
+        # The runs span 100 (r1 created) to 350 (r3 updated_at); the two last records fall outside it.
         self.hooks.write_text("\n".join([
-            json.dumps({"hook": "PreToolUse", "decision": "allow"}),
-            json.dumps({"hook": "PreToolUse", "decision": "block:private-contract"}),
-            json.dumps({"hook": "Stop", "decision": "block:red-tests"}),
+            json.dumps({"ts": ts(120), "hook": "PreToolUse", "decision": "allow"}),
+            json.dumps({"ts": ts(220), "hook": "PreToolUse", "decision": "block:private-contract"}),
+            json.dumps({"ts": ts(340), "hook": "Stop", "decision": "block:red-tests"}),
             "{this line is corrupt", "",
+            json.dumps({"ts": ts(99), "hook": "PreToolUse", "decision": "block:before-the-window"}),
+            json.dumps({"ts": ts(351), "hook": "Stop", "decision": "block:after-the-window"}),
         ]))
 
     def args(self, *extra):
@@ -127,6 +136,15 @@ class Allowed(Fixture):
         self.assertEqual(h["per_hook"]["Stop"], {"fires": 1, "blocks": 1, "decisions": {"block": 1}})
         self.assertEqual((h["total_fires"], h["total_blocks"]), (3, 2))
 
+    def test_hook_counts_are_windowed_to_the_session_range(self):
+        h = self.summary("--since-ts", "200")["hooks"]  # r2 and r3: 200 to 350
+        self.assertEqual(h["per_hook"]["PreToolUse"], {"fires": 1, "blocks": 1, "decisions": {"block": 1}})
+        self.assertEqual(h["per_hook"]["Stop"]["fires"], 1)
+        self.assertEqual((h["total_fires"], h["total_blocks"]), (2, 2))
+        h = self.summary("--window", "1")["hooks"]  # r3 only: 300 to 350
+        self.assertEqual(list(h["per_hook"]), ["Stop"])
+        self.assertEqual(h["total_fires"], 1)
+
     def test_finding_text_never_leaves_the_script(self):
         self.summary()
         text = (self.dir / "summary.json").read_text()
@@ -145,6 +163,14 @@ class Blocked(Fixture):
         s = self.summary()
         self.assertTrue(any(w.get("problem") == "unparseable findings_json" and w.get("run") == "r3"
                             for w in s["warnings"]))
+
+    def test_a_hook_record_without_a_timestamp_is_reported_not_counted(self):
+        self.hooks.write_text(json.dumps({"hook": "PreToolUse", "decision": "allow"}) + "\n")
+        h = self.summary()["hooks"]
+        self.assertEqual((h["total_fires"], h["corrupt_lines"]), (0, 1))
+
+    def test_no_runs_in_the_window_counts_no_hooks(self):
+        self.assertEqual(self.summary("--since-ts", "1000")["hooks"]["total_fires"], 0)
 
     def test_a_missing_hooks_log_is_an_empty_summary_not_a_crash(self):
         self.hooks.unlink()

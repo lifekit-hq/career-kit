@@ -5,11 +5,15 @@ Reused from finance-sentry (scripts/harness/attribution.py, issue lifekit-hq/fin
 reimplemented. The only adaptations for career-kit (#66 ex.7) are marked "career-kit" below:
 the default --repo-match, the docs that are linked rather than auto-loaded, and the rule-file names the
 rule-violation class looks for (plus one ruff B007 rename). Fix a bug in the shared logic upstream first and port it here.
+The hook-count window (#86) is ported from upstream as is.
 
 Reads, never writes (the only write is the optional --out / --embed-into target):
   <state-dir>/state.sqlite          opened read-only (SQLite URI mode=ro)
   <state-dir>/logs/<run>/review.log, push.log, rebase.log     (test.log is never opened)
   .claude/hooks.log.jsonl           one or more files via --hooks-log
+
+Only hook records stamped between the first run's creation and the last run's end are counted: the log
+keeps growing, so an unbounded read would re-count one cycle's fires in the next.
 
 No model call, no network, no secrets: only counts, run ids, branch names and finding ids leave
 this script; finding text is used for classification and is not emitted.
@@ -25,11 +29,13 @@ Usage:
                  [--out summary.json] [--embed-into docs/harness/scorecard.html]
 """
 import argparse
+import calendar
 import json
 import os
 import re
 import sqlite3
 import sys
+import time
 from collections import Counter, defaultdict
 
 SCHEMA_VERSION = 1
@@ -93,7 +99,7 @@ def read_lines(path, warnings, label):
 
 
 def pick_runs(conn, repo_match, window, since_ts):
-    sql = ("SELECT r.id, r.branch, r.status, r.created_at FROM runs r JOIN repos p ON p.id = r.repo_id "
+    sql = ("SELECT r.id, r.branch, r.status, r.created_at, r.updated_at FROM runs r JOIN repos p ON p.id = r.repo_id "
            "WHERE (p.upstream_url LIKE ? OR p.working_path LIKE ?)")
     args = ["%" + repo_match + "%"] * 2
     if since_ts is not None:
@@ -137,7 +143,15 @@ def run_findings(conn, run_id, warnings):
     return out, rounds["review"]
 
 
-def summarize_hooks(paths, warnings):
+def hook_ts(rec):
+    return calendar.timegm(time.strptime(rec["ts"], "%Y-%m-%dT%H:%M:%SZ"))
+
+
+def summarize_hooks(paths, warnings, window):
+    """Counts only records stamped inside window = (first run created_at, last run end), epoch seconds:
+    the logs outlive the window and a later cycle re-reads them, so an unbounded read would count the
+    same fires under every cycle. A record whose ts cannot be placed in the window is a corrupt line."""
+    lo, hi = window
     fires, blocks, bad = Counter(), Counter(), 0
     decisions = defaultdict(Counter)
     for p in paths:
@@ -147,10 +161,13 @@ def summarize_hooks(paths, warnings):
             try:
                 rec = json.loads(line)
                 hook, decision = rec["hook"], str(rec["decision"])
+                stamp = hook_ts(rec)
             except (ValueError, KeyError, TypeError):
                 bad += 1
                 warnings.append({"source": "hooks-log", "file": os.path.basename(p), "line": n,
                                  "problem": "corrupt line skipped"})
+                continue
+            if not lo <= stamp <= hi:
                 continue
             fires[hook] += 1
             decisions[hook][decision.split(":")[0]] += 1
@@ -170,7 +187,7 @@ def build(args):
         class_runs = defaultdict(set)
         owner_class = defaultdict(Counter)
         conflicts = pushes = 0
-        for run_id, branch, status, created in runs:
+        for run_id, branch, status, created, updated in runs:
             findings, review_rounds = run_findings(conn, run_id, warnings)
             logdir = os.path.join(args.state_dir, "logs", run_id)
             rebase = read_lines(os.path.join(logdir, "rebase.log"), warnings, "rebase.log")
@@ -188,7 +205,7 @@ def build(args):
                 owner_class[o][c] += 1
                 class_runs[c].add(run_id)
             per_run.append({"run": run_id, "branch": branch, "status": status, "created_at": created,
-                            "review_rounds": review_rounds, "fix_rounds": fix_rounds,
+                            "ended_at": updated, "review_rounds": review_rounds, "fix_rounds": fix_rounds,
                             "findings": len(findings), "rebase_conflicts": run_conflicts, "pushes": run_pushes})
     finally:
         conn.close()
@@ -208,7 +225,9 @@ def build(args):
                           "mean": round(sum(rounds) / n, 2) if n else 0, "max": max(rounds) if rounds else 0},
         "rebase_conflicts": conflicts,
         "pushes": pushes,
-        "hooks": summarize_hooks(args.hooks_log, warnings),
+        "hooks": summarize_hooks(
+            args.hooks_log, warnings,
+            (min(r["created_at"] for r in per_run), max(r["ended_at"] for r in per_run)) if per_run else (0, -1)),
         "runs": per_run,
         "warnings": warnings,
     }

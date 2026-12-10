@@ -13,6 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from gitenv import git_free_env
+
 HOOKS = Path(__file__).resolve().parents[2] / ".claude" / "hooks"
 CLIENT = "fakeperson-example"
 
@@ -30,7 +32,7 @@ class HookCase(unittest.TestCase):
         (self.root / ".gitignore").write_text("/clients\n/build\n__pycache__/\n")
 
     def env(self, **extra):
-        env = {k: v for k, v in os.environ.items() if k != "CAREER_KIT_HOME"}
+        env = {k: v for k, v in git_free_env().items() if k != "CAREER_KIT_HOME"}
         env.update(CK_HOOK_ROOT=str(self.root), CK_HOOK_LOG=str(self.log), **extra)
         return env
 
@@ -137,10 +139,10 @@ class PreToolUseFiles(HookCase):
         main = self.tmp / "main"
         (main / f"clients/{CLIENT}").mkdir(parents=True)
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-        subprocess.run(git + ["init", "-q"], cwd=main, check=True)
-        subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "init"], cwd=main, check=True)
+        subprocess.run(git + ["init", "-q"], cwd=main, check=True, env=self.env())
+        subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "init"], cwd=main, check=True, env=self.env())
         wt = self.tmp / "wt"
-        subprocess.run(git + ["worktree", "add", "-q", str(wt)], cwd=main, check=True)
+        subprocess.run(git + ["worktree", "add", "-q", str(wt)], cwd=main, check=True, env=self.env())
         (wt / "docs").mkdir(exist_ok=True)
         self.assertFalse((wt / "clients").exists())
         env = {**self.env(), "CK_HOOK_ROOT": str(wt)}

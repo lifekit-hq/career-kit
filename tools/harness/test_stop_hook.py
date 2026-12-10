@@ -7,13 +7,14 @@ throwaway git repo (CK_HOOK_ROOT) holding one tiny tools/<dir> suite.
 """
 import importlib.util
 import json
-import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from gitenv import git_free_env
 
 REPO = Path(__file__).resolve().parents[2]
 HOOK = REPO / ".claude" / "hooks" / "stop.py"
@@ -80,10 +81,10 @@ class StopHook(unittest.TestCase):
 
     def git(self, *args):
         subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args],
-                       cwd=self.root, check=True, capture_output=True)
+                       cwd=self.root, check=True, capture_output=True, env=git_free_env())
 
     def stop(self, event=None, **env):
-        e = {k: v for k, v in os.environ.items() if k != "CAREER_KIT_HOME"}
+        e = {k: v for k, v in git_free_env().items() if k != "CAREER_KIT_HOME"}
         e.update(CK_HOOK_ROOT=str(self.root), CK_HOOK_LOG=str(self.log), **env)
         return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event or {"hook_event_name": "Stop"}),
                               capture_output=True, text=True, env=e)

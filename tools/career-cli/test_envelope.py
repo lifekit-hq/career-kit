@@ -248,20 +248,9 @@ class DoctorAnswersWithTheEnvelope(HomeCase):
         self.assertIn(p.returncode, (0, 1), p.stderr)     # 1 = a check failed
 
 
-@unittest.skipUnless(shutil.which("uv") and shutil.which("uvx"),
-                     "needs uv/uvx: cv build runs generate.py with uv and fetches "
-                     "RenderCV with uvx over the network on first run")
-class CvBuildThroughRenderCV(HomeCase):
-    """The only tests here allowed to skip: they need uv, and RenderCV over
-    the network on a cold cache."""
-
-    def test_build_names_the_pdf_it_wrote(self):
-        p = self.home.run("cv", "build", "--json")
-        env = envelope(self, p, "cv", "build")
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        pdf = Path(env["data"]["pdf"])
-        self.assertTrue(pdf.is_file(), pdf)
-        self.assertEqual(pdf.parent, self.home.path / "build" / clihome.CLIENT / "baseline")
+class CvBuildRefusal(HomeCase):
+    """generate.py refuses before RenderCV runs, so this needs uv (a repo
+    requirement) but never the render."""
 
     def test_a_refused_build_carries_the_refusal(self):
         # generate.py refuses a forbidden claim; the envelope must say which.
@@ -273,6 +262,20 @@ class CvBuildThroughRenderCV(HomeCase):
         self.assertIn("Senior Software Engineer", env["error"]["message"])
         self.assertNotEqual(env["error"]["message"], "cv build failed")
 
+
+@unittest.skipUnless(os.environ.get("CAREER_KIT_RENDER") == "1",
+                     "needs RenderCV over the network (uvx fetches it on a cold "
+                     "cache); set CAREER_KIT_RENDER=1 - CI's render job does")
+class CvBuildThroughRenderCV(HomeCase):
+    """The only test here allowed to skip: it renders through RenderCV."""
+
+    def test_build_names_the_pdf_it_wrote(self):
+        p = self.home.run("cv", "build", "--json")
+        env = envelope(self, p, "cv", "build")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        pdf = Path(env["data"]["pdf"])
+        self.assertTrue(pdf.is_file(), pdf)
+        self.assertEqual(pdf.parent, self.home.path / "build" / clihome.CLIENT / "baseline")
 
 if __name__ == "__main__":
     unittest.main()

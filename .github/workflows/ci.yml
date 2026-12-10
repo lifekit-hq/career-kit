@@ -40,8 +40,9 @@ jobs:
           python-version: "3.12"
 
       # pyyaml is the only third-party import the suites need; generate.py
-      # declares it inline (PEP 723) for `uv run`, which the render job uses.
-      - run: pip install --disable-pip-version-check pyyaml
+      # declares it inline (PEP 723) for `uv run`, which `career cv build`
+      # uses, so the envelope suite needs uv too (not RenderCV: see render job).
+      - run: pip install --disable-pip-version-check pyyaml uv
 
       # -W error: a DeprecationWarning or ResourceWarning in any suite fails it.
       - name: CV engine
@@ -109,6 +110,14 @@ jobs:
       # headings, and no warning line from the build (warnings are errors).
       - name: Render output is valid
         run: python3 tools/harness/validate_render.py build.json --stderr build.err
+
+      # The envelope suite's one network test: a real build through RenderCV
+      # names the PDF it wrote. Opt-in, so the local hook stays offline.
+      - name: Envelope suite renders through RenderCV
+        working-directory: tools/career-cli
+        env:
+          CAREER_KIT_RENDER: "1"
+        run: python3 -W error -m unittest test_envelope.CvBuildThroughRenderCV
 
       - name: Assert the PDF and the ATS Markdown exist
         run: |

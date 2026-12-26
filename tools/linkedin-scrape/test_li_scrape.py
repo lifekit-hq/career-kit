@@ -117,6 +117,30 @@ class HelpersTest(unittest.TestCase):
              ("Weekend Widget Seller", "Decagon Marketing", "Part-time", "Jun 2017 - Dec 2018")])
         self.assertEqual(positions[1]["description"], ["Ran the widget platform."])
 
+    def test_group_header(self):
+        self.assertTrue(h.is_group_header("Full-time · 1 yr 7 mos"))
+        self.assertFalse(h.is_group_header("Jan 2020 - Present · 4 yrs 6 mos"))
+        self.assertFalse(h.is_group_header("Acme Corp · Full-time"))
+
+    def test_parse_experience_splits_a_company_with_several_roles(self):
+        # Bug: LinkedIn lists several roles at one company under one company
+        # line; the parse made one role titled with the company name, so cv
+        # lint found no company and the roles after it were lost.
+        positions = h.parse_experience(fixture("experience-grouped.txt"))
+        self.assertEqual(
+            [(p["title"], p["company"], p["employmentType"], p["dateRange"]) for p in positions],
+            [("Senior Widget Engineer", "Acme Corp", "Full-time", "Jan 2024 - Present"),
+             ("Lead Widget Engineer | Gears | Springs", "Globex", "Full-time",
+              "Jun 2022 - Dec 2023"),
+             ("Widget Engineer | Gears", "Globex", "Full-time", "Jun 2021 - May 2022"),
+             ("Junior Widget Maker", "Initech", "Part-time", "Jan 2019 - May 2021")])
+        self.assertEqual((positions[1]["location"], positions[1]["arrangement"]),
+                         ("Vienna, Austria", "Hybrid"))
+        self.assertEqual((positions[2]["location"], positions[2]["arrangement"]),
+                         ("Vienna, Austria", None))
+        self.assertEqual(positions[2]["description"], [])
+        self.assertEqual(positions[3]["description"], ["Made small widgets."])
+
     def test_parse_education(self):
         edu = h.parse_education(fixture("education.txt"))
         self.assertEqual(len(edu), 2)

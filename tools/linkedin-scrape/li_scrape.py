@@ -132,12 +132,19 @@ def split_location_arrangement(line):
     return {"location": line.strip() or None, "arrangement": None}
 
 
-DATE_LINE = re.compile(r"(present|\d{4}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", re.I)
+_MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+          r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?")
+_DATE_POINT = rf"(?:{_MONTH}\s+)?(?:19|20)\d{{2}}"
+# The whole range, anchored: a token search ('nov', any 4 digits) plus a hyphen
+# matched company lines, because 'Full-time' and 'Part-time' carry the hyphen.
+DATE_RANGE = re.compile(rf"{_DATE_POINT}\s*[-–—]\s*(?:{_DATE_POINT}|present)", re.I)
 DURATION_TAIL = re.compile(r"·\s*[^·]*\b(yr|yrs|mo|mos)\b[^·]*$", re.I)
 
 
 def looks_like_date_line(line):
-    return bool(DATE_LINE.search(line)) and bool(re.search(r"[-–—]|present", line, re.I))
+    """'Jan 2020 - Present · 4 yrs 6 mos', 'Sep 2016 - Jun 2018', '2016 - 2020'.
+    Only the part before the first '·' is the range; the rest is a duration."""
+    return bool(DATE_RANGE.fullmatch(str(line).split("·")[0].strip()))
 
 
 def strip_duration(line):

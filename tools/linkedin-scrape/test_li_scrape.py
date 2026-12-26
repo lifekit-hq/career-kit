@@ -70,7 +70,19 @@ class HelpersTest(unittest.TestCase):
 
     def test_looks_like_date_line(self):
         self.assertTrue(h.looks_like_date_line("Jan 2020 - Present · 4 yrs 6 mos"))
+        self.assertTrue(h.looks_like_date_line("Sep 2016 - Jun 2018"))
+        self.assertTrue(h.looks_like_date_line("Sep 2018 – Jul 2022"))
+        self.assertTrue(h.looks_like_date_line("2016 - 2020"))
         self.assertFalse(h.looks_like_date_line("Acme Corp · Full-time"))
+
+    def test_company_lines_are_not_date_lines(self):
+        # Bug: a month abbreviation inside a word ('nov' in INNOVATIONS, 'dec'
+        # and 'mar' in Decagon Marketing) or a number with a dash, plus the
+        # hyphen in 'Full-time', read as a date line and dropped the role.
+        self.assertFalse(h.looks_like_date_line("NOVA INNOVATIONS · Full-time"))
+        self.assertFalse(h.looks_like_date_line("Decagon Marketing · Part-time"))
+        self.assertFalse(h.looks_like_date_line("WIDGETS1000 - Web&Mobile Makers · Full-time"))
+        self.assertFalse(h.looks_like_date_line("Studio 2000 · Full-time"))
 
     def test_strip_duration(self):
         self.assertEqual(h.strip_duration("Jan 2020 - Present · 4 yrs 6 mos"),
@@ -91,6 +103,19 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(positions[1]["title"], "Junior Widget Maker")
         self.assertEqual(positions[1]["arrangement"], "On-site")
         self.assertEqual(positions[1]["description"], ["Made small widgets."])
+
+    def test_parse_experience_keeps_roles_at_date_like_companies(self):
+        # Bug: each role after a company line that read as a date was folded
+        # into the previous role's description, so cv lint found no company.
+        positions = h.parse_experience(fixture("experience-date-like-companies.txt"))
+        self.assertEqual(
+            [(p["title"], p["company"], p["employmentType"], p["dateRange"]) for p in positions],
+            [("Senior Widget Engineer", "Acme Corp", "Full-time", "Jan 2024 - Present"),
+             ("Widget Platform Engineer", "NOVA INNOVATIONS", "Full-time", "Mar 2021 - Dec 2023"),
+             ("Full Stack Widget Maker", "WIDGETS1000 - Web&Mobile Makers", "Full-time",
+              "Jan 2019 - Feb 2021"),
+             ("Weekend Widget Seller", "Decagon Marketing", "Part-time", "Jun 2017 - Dec 2018")])
+        self.assertEqual(positions[1]["description"], ["Ran the widget platform."])
 
     def test_parse_education(self):
         edu = h.parse_education(fixture("education.txt"))

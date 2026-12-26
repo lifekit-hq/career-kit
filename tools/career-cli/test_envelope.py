@@ -16,8 +16,6 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import yaml
-
 import clihome
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -338,10 +336,12 @@ class CvBuildThroughRenderCV(HomeCase):
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
         p = self.home.run("cv", "ats", "--json")
         lines = envelope(self, p, "cv", "ats")["data"]["markdown"].split("\n")
-        profile = yaml.safe_load((ROOT / "examples" / "profile.example.yml")
-                                 .read_text(encoding="utf-8"))
-        self.assertEqual(lines[0], f"# {profile['name']}'s CV")
-        self.assertEqual([l for l in lines[1:4] if l], [profile["headline"]])
+        # Read with a pattern, not PyYAML: CI's render job installs uv only.
+        example = (ROOT / "examples" / "profile.example.yml").read_text(encoding="utf-8")
+        name, headline = (re.search(rf"(?m)^{key}: (.+)$", example).group(1)
+                          for key in ("name", "headline"))
+        self.assertEqual(lines[0], f"# {name}'s CV")
+        self.assertEqual([l for l in lines[1:4] if l], [headline])
 
 if __name__ == "__main__":
     unittest.main()

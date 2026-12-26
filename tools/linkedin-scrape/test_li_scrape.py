@@ -159,6 +159,32 @@ class HelpersTest(unittest.TestCase):
             {"name": "Team Leadership", "endorsements": 2},
         ])
 
+    # The *-own-profile fixtures end as the owner's own pages do, verbatim: the
+    # 'Profile language' and 'Who your viewers also viewed' asides, the site
+    # footer and its language picker. None of it is section content.
+    def test_parse_experience_stops_at_own_profile_asides(self):
+        positions = h.parse_experience(fixture("experience-own-profile.txt"))
+        self.assertEqual([p["title"] for p in positions],
+                         ["Senior Widget Engineer", "Junior Widget Maker"])
+        self.assertEqual(positions[-1]["description"],
+                         ["Made small widgets.", "Kept the widget line running."])
+
+    def test_parse_skills_own_profile(self):
+        # The page opens with a row of filter tabs; 'Interpersonal Skills' is
+        # one of them and also the third skill listed.
+        self.assertEqual(h.parse_skills(fixture("skills-own-profile.txt")), [
+            {"name": "Widget Design", "endorsements": 0},
+            {"name": "Scaling Systems", "endorsements": 0},
+            {"name": "Interpersonal Skills", "endorsements": 0},
+        ])
+
+    def test_slice_section_stops_at_footer_when_no_marker_precedes_it(self):
+        # Cutting the asides stands for a page whose aside no end marker names.
+        raw = fixture("experience-own-profile.txt")
+        aside = raw[raw.index("Profile language"):raw.index("About\n")]
+        lines = h.slice_section(raw.replace(aside, ""), "Experience")
+        self.assertEqual(lines[-1], "Team Leadership, Scaling Systems and +8 skills")
+
     def test_extract_email(self):
         self.assertEqual(h.extract_email("Email\nfoo.bar@example.com\nConnected"),
                          "foo.bar@example.com")

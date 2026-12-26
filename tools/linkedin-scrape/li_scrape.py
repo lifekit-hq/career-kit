@@ -35,13 +35,27 @@ SCHEMA_JOB = "li-scrape-job/1"
 # Profile sections to visit. '' is the top card + activity.
 SECTIONS = ["", "details/experience", "details/education", "details/skills", "details/interests"]
 
-# Lines that mark the end of a profile's own content on a details page.
+# Lines that mark the end of a profile's own content on a details page: the
+# heading of the first aside after it. Someone else's profile shows the first
+# four; the owner's own profile shows the last two.
 SECTION_END_MARKERS = [
     "More profiles for you",
     "People you may know",
     "You might like",
     "Explore Premium profiles",
+    "Profile language",
+    "Who your viewers also viewed",
 ]
+
+# The site footer's first two lines. They end every page, so a section stops
+# here even when its aside is one the markers above do not name. 'About' alone
+# is not enough: it is also the About heading on the top card, and markers
+# match by prefix, which would cut a description line opening with 'About'.
+FOOTER_START = ["About", "Accessibility"]
+
+# The skills page's filter tabs, read as a row of lines under its heading.
+SKILL_TABS = {"All", "Industry Knowledge", "Tools & Technologies",
+              "Interpersonal Skills", "Languages", "Other Skills"}
 
 # Lines that mark the end of the job description block.
 JOB_END_MARKERS = [
@@ -104,7 +118,8 @@ def normalize_lines(raw):
 
 
 def slice_section(raw, heading, end_markers=SECTION_END_MARKERS):
-    """Lines from `heading` (exclusive) to the first end marker (exclusive)."""
+    """Lines from `heading` (exclusive) to the first end marker or the site
+    footer (exclusive)."""
     lines = normalize_lines(raw)
     try:
         start = lines.index(heading) + 1
@@ -112,7 +127,8 @@ def slice_section(raw, heading, end_markers=SECTION_END_MARKERS):
         start = 0
     end = len(lines)
     for i in range(start, len(lines)):
-        if any(lines[i] == m or lines[i].startswith(m) for m in end_markers):
+        if (any(lines[i] == m or lines[i].startswith(m) for m in end_markers)
+                or lines[i:i + len(FOOTER_START)] == FOOTER_START):
             end = i
             break
     return lines[start:end]
@@ -274,7 +290,11 @@ def parse_education(raw):
 
 def parse_skills(raw):
     """Best-effort Skills parse -> [{name, endorsements}]."""
-    lines = [l for l in slice_section(raw, "Skills") if l != "All"]
+    lines = slice_section(raw, "Skills")
+    # Only the leading row is tabs: 'Interpersonal Skills' and 'Languages' are
+    # also skill names someone can list.
+    while lines and lines[0] in SKILL_TABS:
+        lines = lines[1:]
     skills = []
 
     def is_noise(l):

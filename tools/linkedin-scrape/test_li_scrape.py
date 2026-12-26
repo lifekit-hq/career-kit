@@ -70,7 +70,19 @@ class HelpersTest(unittest.TestCase):
 
     def test_looks_like_date_line(self):
         self.assertTrue(h.looks_like_date_line("Jan 2020 - Present · 4 yrs 6 mos"))
+        self.assertTrue(h.looks_like_date_line("Sep 2016 - Jun 2018"))
+        self.assertTrue(h.looks_like_date_line("Sep 2018 – Jul 2022"))
+        self.assertTrue(h.looks_like_date_line("2016 - 2020"))
         self.assertFalse(h.looks_like_date_line("Acme Corp · Full-time"))
+
+    def test_company_lines_are_not_date_lines(self):
+        # Bug: a month abbreviation inside a word ('nov' in INNOVATIONS, 'dec'
+        # and 'mar' in Decagon Marketing) or a number with a dash, plus the
+        # hyphen in 'Full-time', read as a date line and dropped the role.
+        self.assertFalse(h.looks_like_date_line("NOVA INNOVATIONS · Full-time"))
+        self.assertFalse(h.looks_like_date_line("Decagon Marketing · Part-time"))
+        self.assertFalse(h.looks_like_date_line("WIDGETS1000 - Web&Mobile Makers · Full-time"))
+        self.assertFalse(h.looks_like_date_line("Studio 2000 · Full-time"))
 
     def test_strip_duration(self):
         self.assertEqual(h.strip_duration("Jan 2020 - Present · 4 yrs 6 mos"),
@@ -91,6 +103,43 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(positions[1]["title"], "Junior Widget Maker")
         self.assertEqual(positions[1]["arrangement"], "On-site")
         self.assertEqual(positions[1]["description"], ["Made small widgets."])
+
+    def test_parse_experience_keeps_roles_at_date_like_companies(self):
+        # Bug: each role after a company line that read as a date was folded
+        # into the previous role's description, so cv lint found no company.
+        positions = h.parse_experience(fixture("experience-date-like-companies.txt"))
+        self.assertEqual(
+            [(p["title"], p["company"], p["employmentType"], p["dateRange"]) for p in positions],
+            [("Senior Widget Engineer", "Acme Corp", "Full-time", "Jan 2024 - Present"),
+             ("Widget Platform Engineer", "NOVA INNOVATIONS", "Full-time", "Mar 2021 - Dec 2023"),
+             ("Full Stack Widget Maker", "WIDGETS1000 - Web&Mobile Makers", "Full-time",
+              "Jan 2019 - Feb 2021"),
+             ("Weekend Widget Seller", "Decagon Marketing", "Part-time", "Jun 2017 - Dec 2018")])
+        self.assertEqual(positions[1]["description"], ["Ran the widget platform."])
+
+    def test_group_header(self):
+        self.assertTrue(h.is_group_header("Full-time · 1 yr 7 mos"))
+        self.assertFalse(h.is_group_header("Jan 2020 - Present · 4 yrs 6 mos"))
+        self.assertFalse(h.is_group_header("Acme Corp · Full-time"))
+
+    def test_parse_experience_splits_a_company_with_several_roles(self):
+        # Bug: LinkedIn lists several roles at one company under one company
+        # line; the parse made one role titled with the company name and
+        # employer 'Full-time', so cv lint found no such company.
+        positions = h.parse_experience(fixture("experience-grouped.txt"))
+        self.assertEqual(
+            [(p["title"], p["company"], p["employmentType"], p["dateRange"]) for p in positions],
+            [("Senior Widget Engineer", "Acme Corp", "Full-time", "Jan 2024 - Present"),
+             ("Lead Widget Engineer | Gears | Springs", "Globex", "Full-time",
+              "Jun 2022 - Dec 2023"),
+             ("Widget Engineer | Gears", "Globex", "Full-time", "Jun 2021 - May 2022"),
+             ("Junior Widget Maker", "Initech", "Part-time", "Jan 2019 - May 2021")])
+        self.assertEqual((positions[1]["location"], positions[1]["arrangement"]),
+                         ("Vienna, Austria", "Hybrid"))
+        self.assertEqual((positions[2]["location"], positions[2]["arrangement"]),
+                         ("Vienna, Austria", None))
+        self.assertEqual(positions[2]["description"], [])
+        self.assertEqual(positions[3]["description"], ["Made small widgets."])
 
     def test_parse_education(self):
         edu = h.parse_education(fixture("education.txt"))

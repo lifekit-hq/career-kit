@@ -124,24 +124,98 @@ def split_company_type(line):
             "employmentType": parts[1] if len(parts) > 1 else None}
 
 
+ARRANGEMENT = re.compile(r"(Remote|Hybrid|On-site|Onsite)", re.I)
+
+
 def split_location_arrangement(line):
     parts = [p.strip() for p in str(line).split("·")]
     arr = parts[-1] if len(parts) > 1 else None
-    if arr and re.fullmatch(r"(Remote|Hybrid|On-site|Onsite)", arr, re.I):
+    if arr and ARRANGEMENT.fullmatch(arr):
         return {"location": " · ".join(parts[:-1]) or None, "arrangement": arr}
     return {"location": line.strip() or None, "arrangement": None}
 
 
-DATE_LINE = re.compile(r"(present|\d{4}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", re.I)
+_MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+          r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?")
+_DATE_POINT = rf"(?:{_MONTH}\s+)?(?:19|20)\d{{2}}"
+# Anchored on the whole range: a month or year token anywhere plus any hyphen
+# would also match 'NOVA INNOVATIONS · Full-time', whose hyphen is 'Full-time'.
+DATE_RANGE = re.compile(rf"{_DATE_POINT}\s*[-–—]\s*(?:{_DATE_POINT}|present)", re.I)
 DURATION_TAIL = re.compile(r"·\s*[^·]*\b(yr|yrs|mo|mos)\b[^·]*$", re.I)
+# The line under a company that lists several roles: 'Full-time · 1 yr 7 mos'.
+GROUP_HEADER = re.compile(
+    r"(?:(?P<type>[^·]+?)\s*·\s*)?\d+\s+(?:yrs?|mos?)(?:\s+\d+\s+mos?)?", re.I)
 
 
 def looks_like_date_line(line):
-    return bool(DATE_LINE.search(line)) and bool(re.search(r"[-–—]|present", line, re.I))
+    """'Jan 2020 - Present · 4 yrs 6 mos', 'Sep 2016 - Jun 2018', '2016 - 2020'.
+    Only the part before the first '·' is the range; the rest is a duration."""
+    return bool(DATE_RANGE.fullmatch(str(line).split("·")[0].strip()))
 
 
 def strip_duration(line):
     return DURATION_TAIL.sub("", str(line)).strip()
+
+
+def is_group_header(line):
+    # A date line with a duration tail also fits GROUP_HEADER's pattern.
+    return bool(line) and not looks_like_date_line(line) and bool(GROUP_HEADER.fullmatch(line))
+
+
+def _starts_entry(line):
+    """`line` is an entry's second line - a single role's 'Company · Type' or a
+    company's group header - so the line before it starts that entry."""
+    return bool(line) and (("·" in line and not looks_like_date_line(line))
+                           or is_group_header(line))
+
+
+def _description(lines, j, stop):
+    """Description lines from `j` until `stop(next line)`; returns (lines, next j)."""
+    out = []
+    while j < len(lines):
+        l = lines[j]
+        if stop(lines[j + 1] if j + 1 < len(lines) else None):
+            break
+        # The skills summary: 'X, Y and +20 skills' under a role, 'Skills: X, Y,
+        # +17 skills' under each role of a company with several roles.
+        if not (re.search(r"\band \+\d+ skills?$", l) or l.startswith("Skills: ")
+                or re.fullmatch(r"…?\s*more", l, re.I) or l == "Show translation"):
+            out.append(l)
+        j += 1
+    return out, j
+
+
+def _parse_group(lines, i, positions):
+    """One company with several roles: company, 'Type · total duration', an
+    optional location, then per role a title, its date line, an optional
+    arrangement line and a description. Returns the index after the group."""
+    company = lines[i]
+    etype = GROUP_HEADER.fullmatch(lines[i + 1]).group("type")
+    location, arrangement = None, None
+    j = i + 2
+    if (j + 1 < len(lines) and not looks_like_date_line(lines[j])
+            and not looks_like_date_line(lines[j + 1])):
+        la = split_location_arrangement(lines[j])
+        location, arrangement = la["location"], la["arrangement"]
+        j += 1
+    while (j + 1 < len(lines) and looks_like_date_line(lines[j + 1])
+           and not looks_like_date_line(lines[j])):
+        pos = {"title": lines[j], "company": company, "employmentType": etype,
+               "dateRange": strip_duration(lines[j + 1]), "location": location,
+               "arrangement": arrangement, "description": []}
+        j += 2
+        if j < len(lines):
+            la = split_location_arrangement(lines[j])
+            if ARRANGEMENT.fullmatch(lines[j]):
+                pos["arrangement"] = lines[j]
+                j += 1
+            elif la["arrangement"]:
+                pos["location"], pos["arrangement"] = la["location"], la["arrangement"]
+                j += 1
+        pos["description"], j = _description(
+            lines, j, lambda peek: _starts_entry(peek) or bool(peek and looks_like_date_line(peek)))
+        positions.append(pos)
+    return j
 
 
 def parse_experience(raw):
@@ -151,7 +225,9 @@ def parse_experience(raw):
     i = 0
     while i < len(lines):
         nxt = lines[i + 1] if i + 1 < len(lines) else None
-        if nxt and "·" in nxt and not looks_like_date_line(nxt) and not looks_like_date_line(lines[i]):
+        if is_group_header(nxt) and not looks_like_date_line(lines[i]):
+            i = _parse_group(lines, i, positions)
+        elif nxt and "·" in nxt and not looks_like_date_line(nxt) and not looks_like_date_line(lines[i]):
             ct = split_company_type(nxt)
             pos = {"title": lines[i], "company": ct["company"],
                    "employmentType": ct["employmentType"], "dateRange": None,
@@ -161,22 +237,11 @@ def parse_experience(raw):
                 pos["dateRange"] = strip_duration(lines[j])
                 j += 1
             if (j < len(lines) and not looks_like_date_line(lines[j])
-                    and not (j + 1 < len(lines) and "·" in lines[j + 1]
-                             and not looks_like_date_line(lines[j + 1]))):
+                    and not (j + 1 < len(lines) and _starts_entry(lines[j + 1]))):
                 la = split_location_arrangement(lines[j])
                 pos["location"], pos["arrangement"] = la["location"], la["arrangement"]
                 j += 1
-            while j < len(lines):
-                l = lines[j]
-                peek = lines[j + 1] if j + 1 < len(lines) else None
-                if peek and "·" in peek and not looks_like_date_line(peek):
-                    break  # next entry
-                if (re.search(r"\band \+\d+ skills?$", l) or re.fullmatch(r"…?\s*more", l, re.I)
-                        or l == "Show translation"):
-                    j += 1
-                    continue
-                pos["description"].append(l)
-                j += 1
+            pos["description"], j = _description(lines, j, _starts_entry)
             positions.append(pos)
             i = j
         else:

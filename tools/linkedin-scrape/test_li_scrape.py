@@ -178,6 +178,16 @@ class HelpersTest(unittest.TestCase):
             {"name": "Interpersonal Skills", "endorsements": 0},
         ])
 
+    def test_parse_skills_drops_course_lines(self):
+        # Bug: the owner's skills page prints the courses a skill was earned in
+        # under it, with no ' at ' to mark them, so they were read as skills.
+        # The fixture is the real page with every name replaced.
+        self.assertEqual(
+            [s["name"] for s in h.parse_skills(fixture("skills-own-profile-courses.txt"))],
+            ["Widget Design", "Gear Cutting", "Scaling Systems", "Widget Automation",
+             "Spring Tension (ST)", "Gear Ratios", "Assembly Lines", "Modular Widgets",
+             "Quality Checks", "Widget Frameworks"])
+
     def test_slice_section_stops_at_footer_when_no_marker_precedes_it(self):
         # Cutting the asides stands for a page whose aside no end marker names.
         raw = fixture("experience-own-profile.txt")

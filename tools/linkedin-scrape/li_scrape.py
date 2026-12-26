@@ -26,6 +26,7 @@ import json
 import re
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 CDP_ENDPOINT = "http://127.0.0.1:9777"
@@ -296,10 +297,14 @@ def parse_skills(raw):
     while lines and lines[0] in SKILL_TABS:
         lines = lines[1:]
     skills = []
+    # The page lists each skill once. A line printed under several skills is
+    # one of their contexts, such as a course the skills were earned in, which
+    # has no ' at ' to mark it the way a role does.
+    printed = Counter(lines)
 
     def is_noise(l):
         return (re.search(r"\bendorsement", l, re.I) or l == "Endorsed"
-                or " at " in l or l.startswith("Show"))
+                or " at " in l or l.startswith("Show") or printed[l] > 1)
 
     for i, l in enumerate(lines):
         if is_noise(l):
@@ -311,8 +316,7 @@ def parse_skills(raw):
                 if m:
                     endorsements = int(m.group(1))
                     break
-        if not any(s["name"] == l for s in skills):
-            skills.append({"name": l, "endorsements": endorsements})
+        skills.append({"name": l, "endorsements": endorsements})
     return skills
 
 

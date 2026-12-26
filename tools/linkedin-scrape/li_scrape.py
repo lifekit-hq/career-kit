@@ -138,8 +138,8 @@ def split_location_arrangement(line):
 _MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
           r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?")
 _DATE_POINT = rf"(?:{_MONTH}\s+)?(?:19|20)\d{{2}}"
-# The whole range, anchored: a token search ('nov', any 4 digits) plus a hyphen
-# matched company lines, because 'Full-time' and 'Part-time' carry the hyphen.
+# Anchored on the whole range: a month or year token anywhere plus any hyphen
+# would also match 'NOVA INNOVATIONS · Full-time', whose hyphen is 'Full-time'.
 DATE_RANGE = re.compile(rf"{_DATE_POINT}\s*[-–—]\s*(?:{_DATE_POINT}|present)", re.I)
 DURATION_TAIL = re.compile(r"·\s*[^·]*\b(yr|yrs|mo|mos)\b[^·]*$", re.I)
 # The line under a company that lists several roles: 'Full-time · 1 yr 7 mos'.

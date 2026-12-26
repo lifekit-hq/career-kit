@@ -124,8 +124,8 @@ class HelpersTest(unittest.TestCase):
 
     def test_parse_experience_splits_a_company_with_several_roles(self):
         # Bug: LinkedIn lists several roles at one company under one company
-        # line; the parse made one role titled with the company name, so cv
-        # lint found no company and the roles after it were lost.
+        # line; the parse made one role titled with the company name and
+        # employer 'Full-time', so cv lint found no such company.
         positions = h.parse_experience(fixture("experience-grouped.txt"))
         self.assertEqual(
             [(p["title"], p["company"], p["employmentType"], p["dateRange"]) for p in positions],

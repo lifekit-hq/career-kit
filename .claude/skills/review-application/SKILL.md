@@ -39,9 +39,8 @@ the PDF. It reads, never edits: findings go back to the drafting session.
    disprove. Findings are typed: **grounding** (a date, title, scope or number
    the ground truth does not support, or a claim a repository contradicts;
    always fix) or **style** (emphasis, phrasing; judgement). A contradicted
-   claim that returns in a later cut goes into `forbidden_claims.yml`, then
-   `tools/career-ops-overlay/forbidden_to_cv_facts.py` copies it into
-   `config/cv-facts.json`. Never apply a suggestion that would fabricate: a
+   claim that returns in a later cut goes into `config/cv-facts.json`
+   `forbidden_phrases`, written in its hyphen and its space spelling. Never apply a suggestion that would fabricate: a
    genuine gap stays a gap.
 2. **Credibility review**, the pass grounding cannot do because nothing it
    catches is false. A judge reads the CV text from two chairs and reports per
@@ -70,8 +69,10 @@ the PDF. It reads, never edits: findings go back to the drafting session.
    - `submittable`.
    - `submittable with confirmations`, followed by every phrasing that rests on
      inference rather than a stated fact, for the client to confirm.
-   Save the verdict and findings beside the report (the career-ops report's
-   folder under the data root) and quote the verdict in the tracker row's note
+   Save the verdict and findings as
+   `output/diagnostics/{NNN}-{company-slug}-review.md` under the data root
+   (career-ops' place for agent working files; never in `reports/`, where a
+   `.md` file is read as a report) and quote the verdict in the tracker row's note
    with `node set-status.mjs --report N <current status> --note "review: <verdict>"`.
    A grounding finding is never overridden by a good credibility result.
 

@@ -88,7 +88,9 @@ below runs from the career-ops checkout, or its data folder when
 9. **Mark it Applied**: `node set-status.mjs --report N Applied --note
    "submitted on <site host> after the client's confirmation, digest <digest>"`.
    `--report` is required: a bare number can mean a tracker row or a report.
-   This also appends the transition to `status-log.tsv`, which starts the
+   Then rewrite the report's Application Answers with the final values:
+   `node application-answers.mjs --report reports/<report>.md --input answers.json
+   --state submitted`. `set-status` also appends the transition to `status-log.tsv`, which starts the
    follow-up clock. Never mark it before step 8.
 10. **Keep the facts**: a detail the client gave that their files lack (a phone
     number, right-to-work status) goes into `config/profile.yml` after the

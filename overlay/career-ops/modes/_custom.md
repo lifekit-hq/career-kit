@@ -25,8 +25,8 @@ client data belongs here.
    `<!-- visibility: hidden -->`. career-ops' fact gate then never counts it as evidence
    and blocks any document that names it.
 5. **Forbidden claims are a gate.** A claim a review finds the facts cannot back goes
-   into `forbidden_claims.yml` and is copied into `config/cv-facts.json` with
-   `tools/career-ops-overlay/forbidden_to_cv_facts.py`. Never reword around the list.
+   into `config/cv-facts.json` `forbidden_phrases`, written in both its hyphen and
+   its space spelling (the gate matches the exact text). Never reword around the list.
 6. **A tailored CV and letter are reviewed before the candidate sees them**
    (`/review-application`). The session that drafted them is never their only judge.
 7. **Voice:** `voice-dna.md` in this folder's parent. No hedges, no "so that", implied

@@ -7,7 +7,7 @@ unchanged) does not do, kept beside career-kit and holding no client data.
 |------|---------|------|
 | `modes/_custom.md` | `<career-ops>/modes/_custom.md` | house rules: truth rules first, one gap list before drafting, hidden marker, off-limits |
 | `voice-dna.md` | `<career-ops>/voice-dna.md` | the CV and letter voice: implied first person, action plus result, no "so that", no hedges |
-| `../../tools/career-ops-overlay/forbidden_to_cv_facts.py` | run in place | copies a client's `forbidden_claims.yml` into `config/cv-facts.json` `forbidden_phrases` |
+| `../../tools/career-ops-overlay/forbidden_to_cv_facts.py` | run in place | one-time move of an existing `forbidden_claims.yml` into `config/cv-facts.json` `forbidden_phrases`; later phrases go straight into that file |
 | `../../tools/career-ops-overlay/weekly_count.py` | run in place | applications marked Applied and internal-referral contacts in a week |
 
 Skills: `/submit-application` (fill the company's form, submit once after the
@@ -15,12 +15,13 @@ client confirms, then `node set-status.mjs --report N Applied`) and
 `/review-application` (grounding, credibility and blind-judge review, ending in a
 verdict).
 
-Install into a career-ops checkout (user-layer files, never overwritten by its
-update):
+Install into a career-ops checkout. Both files are user-layer files that career-ops
+modes also write rules into, so `cp -n` never overwrites one that exists; where it
+does, merge the template into it by hand:
 
 ```bash
-cp overlay/career-ops/modes/_custom.md  <career-ops>/modes/_custom.md
-cp overlay/career-ops/voice-dna.md      <career-ops>/voice-dna.md
+cp -n overlay/career-ops/modes/_custom.md <career-ops>/modes/_custom.md
+cp -n overlay/career-ops/voice-dna.md     <career-ops>/voice-dna.md
 python3 tools/career-ops-overlay/forbidden_to_cv_facts.py \
     clients/<client>/forbidden_claims.yml <career-ops-data>/config/cv-facts.json
 python3 tools/career-ops-overlay/weekly_count.py <career-ops-data>/data

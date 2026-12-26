@@ -1,5 +1,5 @@
-"""Intent: the task's items 3 and 4 (CAK-26 part 1): the forbidden-claims
-converter, the weekly count, and templates that hold no client data."""
+"""Guards the forbidden-claims converter, the weekly count, and that the
+overlay templates hold no client data."""
 import contextlib
 import io
 import json
@@ -22,6 +22,10 @@ STATUS_LOG = (
     "16\t2026-12-22\tEvaluated\tApplied\tset-status\n"
     "16\t2026-12-23\t-\t-\tset-status\n"                     # undo retracts it
     "17\t2026-12-22\tEvaluated\tInterview\tset-status\n"    # not Applied
+    "18\t2026-12-15\tEvaluated\tApplied\tset-status\n"      # applied last week...
+    "18\t2026-12-22\t-\tApplied\tcorrection\n"             # ...corrected into this one
+    "19\t2026-12-22\tEvaluated\tApplied\tset-status\n"
+    "19\t2026-12-14\t-\tApplied\tcorrection\n"             # corrected out of this week
     "torn row\n"
 )
 CONTACTS = (
@@ -47,7 +51,7 @@ class WeeklyCount(unittest.TestCase):
     def test_counts_applied_and_referrals_for_the_week(self):
         out = run_count(STATUS_LOG, CONTACTS, "2026-12-24")
         self.assertIn("Week 2026-12-21 to 2026-12-27", out)
-        self.assertIn("Applications marked Applied: 2", out)
+        self.assertIn("Applications marked Applied: 3", out)
         self.assertIn("Internal-referral contacts on them: 1", out)
 
     def test_missing_files_count_zero(self):

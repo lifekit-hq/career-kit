@@ -4,13 +4,12 @@
 
 Reads status-log.tsv ({tracker#} {date} {from} {to} {source}) and contacts.tsv.
 The date picks its Monday-Sunday week (default today). A `-` target retracts the
-row's latest entry. contacts.tsv has no date, so a referral counts in the week
+row's latest entry; a `correction` line replaces the entry with its target. contacts.tsv has no date, so a referral counts in the week
 its tracker# was marked Applied.
 """
 import sys
 from datetime import date, timedelta
 from pathlib import Path
-
 
 def rows(path: Path):
     if path.is_file():
@@ -18,18 +17,20 @@ def rows(path: Path):
             if line.strip() and not line.startswith("#"):
                 yield [c.strip() for c in line.split("\t")]
 
-
 def applied_in_week(log: Path, first: str, last: str) -> set[str]:
     seen: dict[str, list[tuple[str, str]]] = {}
-    for num, day, _from, to, *_ in (r + [""] * 5 for r in rows(log)):
+    for num, day, _from, to, source, *_ in (r + [""] * 5 for r in rows(log)):
         if not (num.isdigit() and day and to):
             continue
-        if to != "-":
-            seen.setdefault(num, []).append((day, to.lower()))
-        elif seen.get(num):
-            seen[num].pop()
+        obs, to = seen.setdefault(num, []), to.lower()
+        i = max([k for k, (_, t) in enumerate(obs) if t == to and source == "correction"], default=-1)
+        if to == "-":
+            obs[-1:] = []
+        elif i >= 0:
+            obs[i] = (day, to)
+        else:
+            obs.append((day, to))
     return {n for n, obs in seen.items() if any(t == "applied" and first <= d <= last for d, t in obs)}
-
 
 def main(argv: list[str]) -> int:
     if not argv:
@@ -43,7 +44,6 @@ def main(argv: list[str]) -> int:
     print(f"Week {first} to {last}\nApplications marked Applied: {len(applied)}")
     print(f"Internal-referral contacts on them: {len(referrals)}")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

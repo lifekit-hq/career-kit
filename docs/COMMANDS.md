@@ -6,7 +6,7 @@ The verb reference for `bin/career`, moved out of `CLAUDE.md` so the instruction
 
 ```bash
 bin/career cv build [variant] [-c client] [--json]  # merge + render -> build/<client>/<variant>/..._CV.pdf
-bin/career cv ats [variant] [-c client]  # the built CV's ATS text (RenderCV's .md)
+bin/career cv ats [variant] [-c client]  # the built CV's ATS text (RenderCV's .md, headline and labelled links added back)
 bin/career cv match <variant> <jd-file|job-snapshot> [-c client]  # JD keywords absent from the built CV
 bin/career cv lint [variant] [-c client]  # cross-check CV vs latest LinkedIn snapshot (exit 1 on mismatch)
                                           # headline: the role noun (before the first '|') must match;

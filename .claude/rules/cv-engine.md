@@ -19,7 +19,7 @@ paths:
 | **Framing** | `clients/<client>/variants/<role>.yml` | Per-role selection, order and prose overrides; omitted keys fall back to the profile. |
 | **Look** | `data/design.yaml` | Shared RenderCV `design` block; one client overrides it with `clients/<client>/design.yaml`. |
 
-`generate.py` resolves the client (`-c`, else `clients/.default`), deep-copies the profile, overlays the variant (`merge()`), translates the authoring schema (`to_rendercv()`), and RenderCV renders PDF plus Markdown. The RenderCV Markdown is the ATS text: `ats` and `match` read `build/<client>/<variant>/*_CV.md`.
+`generate.py` resolves the client (`-c`, else `clients/.default`), deep-copies the profile, overlays the variant (`merge()`), translates the authoring schema (`to_rendercv()`), and RenderCV renders PDF plus Markdown. The RenderCV Markdown is the ATS text: `ats` and `match` read `build/<client>/<variant>/*_CV.md`. Its header template drops the headline and every labelled link, so `generate.py --patch-ats` adds them back after the render (`patch_ats_markdown()`), and the build fails when `ats_header_gaps()` finds a header text the PDF prints still missing.
 
 - `merge()` replaces scalar and list keys (`name`, `headline`, `summary`, `contacts`, `skills`, `projects`, `education`, `languages`, `sections`) wholesale. Experience is keyed: the variant orders roles with `experience_order` and patches one with `experience_overrides.<key>` (shallow `dict.update`). An unknown key is a hard error.
 - Section builders live in `BUILDERS`, keyed by section name. `sections:` decides which sections render and in what order; empty ones drop. A new section type is a new builder plus its name in `sections:`.

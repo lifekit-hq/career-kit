@@ -42,7 +42,7 @@ The single JSON object a verb prints with `--json` (`ok`, `lane`, `verb`, `clien
 The rendered output under `build/<client>/<variant>/` (PDF and RenderCV Markdown) that the verbs reading the CV text (`cv ats`, `cv match`, `cv letter`, `cv prep`, `linkedin keywords`) require first.
 
 **ATS text**:
-The RenderCV Markdown of a built CV, the exact text an applicant-tracking parser sees.
+The RenderCV Markdown of a built CV, the exact text an applicant-tracking parser sees, with the header lines RenderCV's Markdown template drops (the headline, a labelled link) added back so it holds every word the PDF header prints.
 
 **Snapshot**:
 A dated, immutable, append-only record under `clients/<c>/captures/<ISO>/` with a `manifest.json`; its `kind` is `profile` or `job`.

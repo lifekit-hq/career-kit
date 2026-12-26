@@ -365,6 +365,107 @@ class AtsMarkdownCarriesTheCustomConnections(unittest.TestCase):
             self.assertFalse(generate.patch_ats_file(gen, md))
 
 
+# RenderCV 2.8's own Markdown for a fabricated profile with every contact kind,
+# before patch_ats_markdown ran, and the generated doc it was rendered from. Its
+# PDF prints the headline under the name and the LinkedIn label in the contact
+# line; this Markdown has neither.
+FULL_DOC = {"cv": {
+    "name": "Ada Lovelace",
+    "headline": "Senior Software Engineer | Backend & Platform",
+    "location": "London, UK", "email": "ada@example.com",
+    "phone": "+442079460958", "website": "https://example.com/ada",
+    "social_networks": [{"network": "GitHub", "username": "example"}],
+    "custom_connections": [{"placeholder": "LinkedIn",
+                            "url": "https://linkedin.com/in/ada-lovelace-0123",
+                            "fontawesome_icon": "linkedin"}]}}
+
+FULL_MD = """# Ada Lovelace's CV
+
+- Phone: +44 20 7946 0958
+- Email: [ada@example.com](mailto:ada@example.com)
+- Location: London, UK
+- Website: [example.comada](https://example.com/ada)
+- GitHub: [example](https://github.com/example)
+
+
+# Profile
+Engineer with N years building reliable services.
+"""
+
+HEADLINE = "Senior Software Engineer | Backend & Platform"
+
+
+class AtsMarkdownCarriesTheHeadline(unittest.TestCase):
+    """The PDF prints the headline under the name, so the ATS text that
+    `cv ats` prints and `cv match` reads carries it there too."""
+
+    def test_the_headline_is_its_own_line_right_under_the_name(self):
+        lines = generate.patch_ats_markdown(FULL_MD, FULL_DOC).split("\n")
+        self.assertEqual(lines[:4], ["# Ada Lovelace's CV", "", HEADLINE, ""])
+        self.assertEqual(lines[4], "- Phone: +44 20 7946 0958")
+
+    def test_patching_twice_keeps_one_headline(self):
+        once = generate.patch_ats_markdown(FULL_MD, FULL_DOC)
+        self.assertEqual(generate.patch_ats_markdown(once, FULL_DOC), once)
+        self.assertEqual(once.count(HEADLINE), 1)
+
+    def test_a_headline_the_template_already_prints_is_not_repeated(self):
+        md = FULL_MD.replace("# Ada Lovelace's CV\n",
+                             f"# Ada Lovelace's CV\n\n*{HEADLINE}*\n")
+        doc = {"cv": dict(FULL_DOC["cv"], custom_connections=[])}
+        self.assertEqual(generate.patch_ats_markdown(md, doc), md)
+
+
+class AtsHeaderGaps(unittest.TestCase):
+    """A build fails while any header text the PDF prints is missing from the
+    ATS text: the template dropped a labelled link first and the headline
+    second, so the check names a third drop instead of letting it pass."""
+
+    def test_the_template_alone_drops_the_headline_and_the_link(self):
+        self.assertEqual(generate.ats_header_gaps(FULL_MD, FULL_DOC),
+                         [f"headline: {HEADLINE}", "link: LinkedIn"])
+
+    def test_the_patched_markdown_has_every_header_text(self):
+        patched = generate.patch_ats_markdown(FULL_MD, FULL_DOC)
+        self.assertEqual(generate.ats_header_gaps(patched, FULL_DOC), [])
+
+    def test_a_phone_line_the_markdown_lacks_is_named(self):
+        patched = generate.patch_ats_markdown(FULL_MD, FULL_DOC)
+        no_phone = patched.replace("- Phone: +44 20 7946 0958\n", "")
+        self.assertEqual(generate.ats_header_gaps(no_phone, FULL_DOC),
+                         ["phone: +442079460958"])
+
+    def test_every_header_key_to_rendercv_writes_is_one_the_check_reads(self):
+        cfg = dict(CFG, location="London, UK", contacts=[
+            {"href": "mailto:ada@example.com"}, {"href": "tel:+442079460958"},
+            {"href": "https://example.com/ada"},
+            {"href": "https://github.com/example"},
+            {"href": "https://linkedin.com/in/ada-lovelace-0123",
+             "label": "LinkedIn"}])
+        keys = set(generate.to_rendercv(cfg, {})["cv"]) - {"sections"}
+        self.assertEqual(keys, set(generate.HEADER_FIELDS))
+
+    def test_the_file_form_fails_when_the_title_changes_shape(self):
+        # A template that titles the CV "## Ada Lovelace" leaves the patch no
+        # title to anchor to: the build must say so, not ship the shorter text.
+        with tempfile.TemporaryDirectory() as d:
+            gen, md = Path(d) / "v.rendercv.yaml", Path(d) / "Ada_Lovelace_CV.md"
+            gen.write_text(yaml.safe_dump(FULL_DOC))
+            md.write_text(FULL_MD.replace("# Ada Lovelace's CV", "## Ada Lovelace"))
+            with self.assertRaises(SystemExit) as ctx:
+                generate.patch_ats_file(gen, md)
+            self.assertIn(f"headline: {HEADLINE}", str(ctx.exception))
+            self.assertIn("link: LinkedIn", str(ctx.exception))
+
+    def test_the_file_form_writes_the_headline_and_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            gen, md = Path(d) / "v.rendercv.yaml", Path(d) / "Ada_Lovelace_CV.md"
+            gen.write_text(yaml.safe_dump(FULL_DOC))
+            md.write_text(FULL_MD)
+            self.assertTrue(generate.patch_ats_file(gen, md))
+            self.assertEqual(md.read_text().split("\n")[2], HEADLINE)
+
+
 class DataRoot(unittest.TestCase):
     """$CAREER_KIT_HOME moves clients/ and build/ out of the checkout. CK-2."""
 

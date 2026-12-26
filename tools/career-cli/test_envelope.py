@@ -16,6 +16,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import yaml
+
 import clihome
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -328,6 +330,18 @@ class CvBuildThroughRenderCV(HomeCase):
         pdf = Path(env["data"]["pdf"])
         self.assertTrue(pdf.is_file(), pdf)
         self.assertEqual(pdf.parent, self.home.path / "build" / clihome.CLIENT / "baseline")
+
+    def test_cv_ats_prints_the_headline_under_the_name(self):
+        # The PDF prints the headline under the name; the ATS text cv match
+        # reads has to carry it there too, which RenderCV's own Markdown omits.
+        built = self.home.run("cv", "build", "--json")
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        p = self.home.run("cv", "ats", "--json")
+        lines = envelope(self, p, "cv", "ats")["data"]["markdown"].split("\n")
+        profile = yaml.safe_load((ROOT / "examples" / "profile.example.yml")
+                                 .read_text(encoding="utf-8"))
+        self.assertEqual(lines[0], f"# {profile['name']}'s CV")
+        self.assertEqual([l for l in lines[1:4] if l], [profile["headline"]])
 
 if __name__ == "__main__":
     unittest.main()

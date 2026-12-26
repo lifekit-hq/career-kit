@@ -37,6 +37,7 @@ docs/COMMANDS.md               the verb reference, and which tool runs each verb
 tools/<verb-family>/           one dir per tool, each with its own tests
 examples/profile.example.yml   the schema, with fabricated data
 .claude/skills/tailor-cv/      the /tailor-cv skill: draft, build, grounding review, credibility review, verdict, freeze
+.claude/skills/submit-application/  the /submit-application skill: one confirmed draft submitted on the company's site, then marked sent
 .claude/hooks/                 PreToolUse/PostToolUse guards for private data and destructive git, Stop runs the diff-scoped tests (.claude/rules/hooks.md)
 
 clients/<client>/              PRIVATE (gitignored) - one dir per client
@@ -84,6 +85,7 @@ bin/career apply outcome ref-1 referred       # what came of it: asked|referred|
 bin/career apply referrals                    # the referrals recorded
 bin/career apply week                        # the weekly number: applications sent + referrals asked this ISO week
 bin/career apply review                      # response rate by variant and by the sent cut's keyword coverage (counts only below 15 sent)
+bin/career apply pack <vacancy-id>           # what a drafted application is submitted with, to confirm before it goes out (/submit-application)
 ```
 
 Every verb takes `-c <client>` and `--json`. With `--json` it prints exactly one

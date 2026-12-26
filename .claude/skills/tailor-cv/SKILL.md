@@ -188,7 +188,8 @@ private: never name a client in a file that gets committed.
   the application is actually sent. Only record what was really submitted - a ledger
   that invents history is worse than no ledger. A cut that is prepared but not sent is
   recorded with `--status drafted` (no date, never chased), and a withdrawn application
-  is `apply set <id> --status withdrawn`.
+  is `apply set <id> --status withdrawn`. To have the agent submit a drafted one on the
+  company's site once the client confirms it, follow `/submit-application`.
 - **Chase it**: `bin/career apply followup -c <client>`.
 - If a verb fails oddly, `bin/career doctor -c <client>` says what is missing.
 

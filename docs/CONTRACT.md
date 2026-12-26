@@ -18,7 +18,7 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   |------|---------------------|-----------------|
   | `cv` | `build`, `ats`, `match`, `lint`, `letter`, `version`, `verdict`, `prep` | - |
   | `linkedin` | `capture`, `diff`, `audit`, `jd`, `keywords`, `benchmark` | - |
-  | `apply` | `add`, `list`, `set`, `followup`, `refer`, `outcome`, `referrals`, `week`, `review` | - |
+  | `apply` | `add`, `list`, `set`, `followup`, `refer`, `outcome`, `referrals`, `week`, `review`, `pack` | - |
   | `jd` | `add` | - |
   | `portfolio` | - | (lane reserved: built when a client's case pulls it, per #27) |
   | `strategy` | - | (lane reserved) |
@@ -134,6 +134,23 @@ career <lane> <verb> [args] [-c|--client <name>] [--json]
   sent (`MIN_ROWS_FOR_RATES`) every rate is `null`, `data.rates` is false and
   `data.note` says the sample is too small. Read-only: it never writes a
   profile, a variant or the ledger.
+- **submission pack** - `apply pack <id> [--url URL]` gathers what one
+  drafted application is submitted with, for the client to confirm before
+  anyone presses submit on the company's site (the confirm-then-submit step,
+  `.claude/skills/submit-application/SKILL.md`): `data.url` (the row's
+  `source`, or `--url`), `data.cut` (its `version`, `verdict` and the
+  `confirmations` a `submittable with confirmations` verdict lists), `data.cv`
+  (the cut's `CV.pdf` path and sha256), `data.letter` (`letter-v<N>.md`'s path
+  and its text without the reviewer's HTML comment, or `null`), `data.fields`
+  (name, location, email, phone, LinkedIn, GitHub, website, from the profile
+  merged with the cut's frozen variant; `null` where the profile has none) and
+  `data.digest`, 12 hex characters over all of it, so a confirmation can be
+  checked against the pack at submit time. A row that is not `drafted`, a draft
+  naming no cut or job snapshot, an address that is not http(s) and a LinkedIn
+  address are usage errors (exit 2): applying through LinkedIn writes to the
+  client's account (see Hard rules). A cut whose verdict is not submittable
+  (unreviewed, rejected) or that has no `CV.pdf` is exit 1. Read-only: the row
+  stays `drafted` until `apply set <id> --status sent` records the submission.
 
 `bin/cv` remains as a back-compat alias for the `cv` lane.
 

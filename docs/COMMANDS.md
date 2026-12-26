@@ -44,6 +44,9 @@ bin/career apply referrals [-c client]  # the referrals recorded
 bin/career apply week [--on DATE] [-c client]  # the weekly number: applications sent + referrals asked in that ISO week
 bin/career apply review [-c client]  # response rate by variant and by coverage band: each sent row joined to its cut's
                                           # coverage of the posting's requirement terms; counts only below 15 rows sent
+bin/career apply pack <vacancy-id> [--url URL] [-c client]  # what one drafted application is submitted with, for the client to confirm:
+                                          # the company's page, the cut's PDF and verdict, the letter, the profile's details, a digest;
+                                          # refuses a row not drafted, a cut not reviewed submittable, a LinkedIn address (read-only)
 
 bin/career doctor [-c client]  # preflight: python, uv/uvx, CDP Chrome, client, design (the one verb outside a lane)
 
@@ -90,7 +93,7 @@ One `tools/<dir>` per verb family, each with its own tests; `bin/career` resolve
 | `linkedin-audit/` | `linkedin audit` |
 | `linkedin-benchmark/` | `linkedin benchmark` |
 | `jd-add/` | `jd add` |
-| `career-apply/` | `apply add`, `apply list`, `apply set`, `apply followup`, `apply refer`, `apply outcome`, `apply referrals`, `apply week`, `apply review` (the application ledger, referrals, the weekly number and the response rate; `apply review` reads `jd-intel/`'s requirement terms) |
+| `career-apply/` | `apply add`, `apply list`, `apply set`, `apply followup`, `apply refer`, `apply outcome`, `apply referrals`, `apply week`, `apply review`, `apply pack` (the application ledger, referrals, the weekly number, the response rate and the submission pack; `apply review` reads `jd-intel/`'s requirement terms) |
 | `career-doctor/` | `doctor` |
 | `career-cli/` | none: contract-level tests over `bin/career` itself (envelope, exit codes, the docs naming every verb, the no-client-identities privacy guard) |
 | `domain-invariants/`, `harness/` | none: the domain-invariant slots for variants and job snapshots; the harness checks, render gate and scorecard |

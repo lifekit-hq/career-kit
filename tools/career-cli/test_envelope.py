@@ -53,6 +53,7 @@ VERBS = [
     ("apply", "referrals", []),
     ("apply", "week", []),
     ("apply", "review", []),
+    ("apply", "pack", ["EX-1"]),
     ("jd", "add", ["captures/nope"]),
 ]
 
@@ -281,6 +282,17 @@ class ApplyLaneReferralsAndWeek(HomeCase):
         self.assertEqual((env["data"]["sent"], env["data"]["rates"]), (1, False))
         self.assertIsNone(env["data"]["response_rate"])
         self.assertIn("too small", env["data"]["note"])
+
+    def test_pack_refuses_a_row_already_sent_with_the_tools_message(self):
+        # The confirm-then-submit step: only a drafted row is submitted, so a
+        # sent one never goes out twice.
+        snap = self.home.snapshot()
+        self.home.run("apply", "add", str(snap), "--json")
+        p = self.home.run("apply", "pack", "EX-1", "--url",
+                          "https://careers.example.com/ex-1", "--json")
+        env = envelope(self, p, "apply", "pack")
+        self.assertEqual(p.returncode, 2, p.stdout)
+        self.assertIn("EX-1 is sent, not drafted", env["error"]["message"])
 
     def test_bad_arguments_are_usage_errors_with_the_tools_message(self):
         for args, needle in ((("outcome", "ref-9", "referred"), "ref-9"),

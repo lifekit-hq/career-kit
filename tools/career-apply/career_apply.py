@@ -9,6 +9,7 @@
     python3 career_apply.py referrals <client-dir> [--json]
     python3 career_apply.py week <client-dir> [--on DATE] [--json]
     python3 career_apply.py review <client-dir> [--json]
+    python3 career_apply.py pack <client-dir> <id> [--url URL] [--json]
 
 A hunt without a ledger loses the thread: which variant went where, on what
 date, and what came back. The store is `<client-dir>/applications.yml`, private
@@ -43,22 +44,39 @@ reported by variant and by coverage band. Below MIN_ROWS_FOR_RATES rows it
 gives the counts only: a rate over a handful of rows is noise that reads like a
 finding. It only reads; nothing it computes is written back.
 
+`pack` is what one drafted application is submitted with, gathered for the
+client to confirm before anyone presses submit on the company's site (the
+/submit-application skill): the site's address, the frozen cut's PDF, the
+letter written for that cut, the applicant's details as the profile states
+them, the cut's verdict and the phrasings it asks the client to confirm, and a
+digest of all of it. A confirmation covers the digest it was shown; a pack
+whose digest has changed since needs a new one. It refuses what must not go
+out: a row that is not drafted (sent already, or closed), a draft naming no
+cut, a cut not reviewed submittable, and a LinkedIn address, since applying
+through LinkedIn writes to the client's account and the LinkedIn lane is
+read-only (docs/CONTRACT.md). It only reads; the row stays drafted until
+`set --status sent` records the submission.
+
 Exit codes: 0 = ok, 1 = operational failure, 2 = usage error.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlparse
 
 import yaml
 
 TOOLS = Path(__file__).resolve().parents[1]
 for _sub in ("career-application", "jd-intel"):
     sys.path.insert(0, str(TOOLS / _sub))
+sys.path.insert(0, str(TOOLS.parent))
 
 import career_application as ca                  # noqa: E402
+import generate                                    # noqa: E402
 import jd_intel                                    # noqa: E402
 
 SCHEMA = "career-apply/1"
@@ -101,6 +119,17 @@ NO_CUT = "no cut"
 # Bad arguments - exit 2, per docs/CONTRACT.md. One class for every verb on the
 # application path, so `cv version` reading this ledger fails the same way.
 Usage = ca.Usage
+# Could not do the work - exit 1 (`pack` on a cut whose review is not done).
+Failure = ca.Failure
+
+# `pack`: the verdicts `cv verdict` writes that let a cut go out, "submittable"
+# and "submittable with confirmations".
+SUBMITTABLE = "submittable"
+# Applying through LinkedIn (Easy Apply) writes to the client's account.
+LINKEDIN_HOSTS = ("linkedin.com",)
+# The reviewer's note a letter opens with (`<!-- Cover letter for cut v1 ... -->`)
+# is for the review, never for the employer.
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
 def load(client_dir: Path) -> dict:
@@ -514,6 +543,119 @@ def cmd_review(args) -> dict:
     }
 
 
+def applicant(client_dir: Path, cut: Path) -> dict:
+    """The details an application form asks for, as the profile states them
+    with the cut's own framing laid over it (a variant may replace `contacts`),
+    the same merge `cv build` rendered the cut from. A detail the profile does
+    not hold is None: the client gives it, nothing guesses it."""
+    profile_path = client_dir / "profile.yml"
+    if not profile_path.is_file():
+        raise Failure(f"no profile: {profile_path}")
+    variant_path = cut / "variant.yml"
+    profile = yaml.safe_load(profile_path.read_text(encoding="utf-8")) or {}
+    variant = (yaml.safe_load(variant_path.read_text(encoding="utf-8")) or {}
+               if variant_path.is_file() else {})
+    try:
+        cfg = generate.merge(profile, variant)
+    except SystemExit as e:        # merge's own refusal, e.g. an unknown role key
+        raise Failure(f"{variant_path}: {e}") from None
+    out = {"name": cfg.get("name"), "location": cfg.get("location"),
+           "email": None, "phone": None, "linkedin": None, "github": None,
+           "website": None}
+
+    def first(key, value):
+        if out[key] is None:
+            out[key] = value
+
+    for c in cfg.get("contacts") or []:
+        href = str((c or {}).get("href") or "").strip().rstrip("/")
+        if href.startswith("mailto:"):
+            first("email", href[len("mailto:"):])
+        elif href.startswith("tel:"):
+            first("phone", href[len("tel:"):])
+        elif "linkedin.com/in/" in href:
+            first("linkedin", href)
+        elif "github.com/" in href:
+            first("github", href)
+        elif href.startswith(("https://", "http://")):
+            first("website", href)
+    return out
+
+
+def submit_url(url) -> str:
+    """Where the application is submitted: an http(s) address that is not
+    LinkedIn's."""
+    url = str(url or "").strip()
+    host = (urlparse(url).hostname or "").lower()
+    if urlparse(url).scheme not in ("http", "https") or not host:
+        raise Usage(f"no application page to submit on (got {url or 'none'}) - "
+                    "pass --url <the company's application page>")
+    if any(host == h or host.endswith("." + h) for h in LINKEDIN_HOSTS):
+        raise Usage(f"{url} is LinkedIn: applying there writes to the client's "
+                    "account, and the LinkedIn lane is read-only - pass --url "
+                    "<the company's own application page>")
+    return url
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def cmd_pack(args) -> dict:
+    """Everything one drafted application is submitted with, for the client
+    to confirm. Reads the ledger, the cut and the profile; writes nothing."""
+    client_dir = Path(args.client_dir)
+    match = [a for a in load(client_dir)["applications"] if a.get("id") == args.id]
+    if not match:
+        raise Usage(f"no application with id {args.id!r} - see: career apply list")
+    entry = match[0]
+    if entry.get("status") != "drafted":
+        raise Usage(f"{args.id} is {entry.get('status')}, not drafted - only a "
+                    "drafted application is submitted (career apply list "
+                    "--status drafted)")
+    version = entry.get("version")
+    if not version:
+        raise Usage(f"{args.id} names no cut - a draft goes out as the frozen cut "
+                    "it names: freeze one with career cv version and record it "
+                    "as the row's `version`")
+    if not entry.get("jd"):
+        raise Usage(f"{args.id} names no job snapshot (`jd`)")
+    job = ca.load_job(ca.resolve_snapshot(client_dir, str(entry["jd"])))
+    app = ca.Application.of(client_dir, job, str(entry["id"]))
+    cut = app.cut(str(version))
+    verdict, confirmations = app.verdict(str(version))
+    if not verdict.startswith(SUBMITTABLE):
+        raise Failure(f"cut {version} of {args.id} is "
+                      f"{verdict or 'not reviewed yet'} - only a cut reviewed "
+                      "submittable goes out (career cv verdict)")
+    pdf = cut / "CV.pdf"
+    if not pdf.is_file():
+        raise Failure(f"{pdf} is missing - the cut has no PDF to submit")
+    url = submit_url(args.url or entry.get("source"))
+    letter_path = app.path / f"letter-{version}.md"
+    letter = None
+    if letter_path.is_file():
+        letter = {"path": str(letter_path.resolve()),
+                  "text": HTML_COMMENT.sub("", letter_path.read_text(encoding="utf-8"))
+                  .strip()}
+    fields = applicant(client_dir, cut)
+    # The digest covers what the client is shown and what the form receives,
+    # never where it sits on disk: the same application moved to another data
+    # root confirms the same.
+    confirmed = {"id": entry["id"], "url": url, "version": version,
+                 "verdict": verdict, "confirmations": confirmations,
+                 "fields": fields, "cv": _sha256(pdf),
+                 "letter": letter and letter["text"]}
+    digest = hashlib.sha256(json.dumps(confirmed, sort_keys=True).encode("utf-8")
+                            ).hexdigest()[:12]
+    return {"id": entry["id"], "company": entry.get("company"),
+            "role": entry.get("role"), "status": entry["status"], "url": url,
+            "cut": {"version": version, "dir": ca.client_relative(client_dir, cut),
+                    "verdict": verdict, "confirmations": confirmations},
+            "cv": {"path": str(pdf.resolve()), "sha256": confirmed["cv"]},
+            "letter": letter, "fields": fields, "digest": digest}
+
+
 def _ref_line(r: dict) -> str:
     return (f"  {r['id']}  {r.get('outcome') or '':<8} {r.get('asked') or '-':<11} "
             f"{r.get('company') or '?'}"
@@ -547,6 +689,8 @@ def render(verb: str, data: dict) -> str:
         return "\n".join(out)
     if verb == "review":
         return render_review(data)
+    if verb == "pack":
+        return render_pack(data)
     if verb == "add":
         e = data["added"]
         when = (f"applied {e['applied']} · follow up {e['followup']}"
@@ -580,6 +724,20 @@ def render(verb: str, data: dict) -> str:
             + (f" · chased x{a['chases']}" if a.get("chases") else "")
             for a in apps]
     return f"{len(apps)} application(s):\n" + "\n".join(rows)
+
+
+def render_pack(data: dict) -> str:
+    cut, letter, f = data["cut"], data["letter"], data["fields"]
+    out = [f"→ {data['id']}  {data.get('company') or '?'} - {data.get('role') or '?'}"
+           f"  ({data['status']}, not sent)",
+           f"  submit on  {data['url']}",
+           f"  cut        {cut['version']} ({cut['verdict']})  {data['cv']['path']}",
+           f"  letter     {letter['path'] if letter else '(none for this cut)'}"]
+    out += [f"  {k:<10} {v if v is not None else '(not in the profile)'}"
+            for k, v in f.items()]
+    out += [f"  confirm    {c}" for c in cut["confirmations"]]
+    out.append(f"  digest     {data['digest']}")
+    return "\n".join(out)
 
 
 def render_review(data: dict) -> str:
@@ -664,6 +822,11 @@ def main(argv=None, today=None):
     rv = sub.add_parser("review", parents=[common]); rv.set_defaults(fn=cmd_review)
     rv.add_argument("client_dir")
 
+    pk = sub.add_parser("pack", parents=[common]); pk.set_defaults(fn=cmd_pack)
+    pk.add_argument("client_dir"); pk.add_argument("id")
+    pk.add_argument("--url", help="the company's application page, when the "
+                                  "posting's source is not it")
+
     args = ap.parse_args(argv)
     args.today = today or date.today().isoformat()
     try:
@@ -671,6 +834,9 @@ def main(argv=None, today=None):
     except Usage as e:
         print(f"{e}", file=sys.stderr)
         return 2
+    except Failure as e:
+        print(f"{e}", file=sys.stderr)
+        return 1
     print(json.dumps(data) if args.json else render(args.verb, data))
     return 0
 

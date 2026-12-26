@@ -363,6 +363,17 @@ class Application:
                 return f"v{n}", p
         return None
 
+    def verdict(self, version: str) -> tuple[str, list[str]]:
+        """The verdict on cut `version` ("" while unreviewed) and the lines the
+        reviewer wrote under it: for "submittable with confirmations", the
+        phrasings the client confirms before the cut is sent."""
+        found = self.review(version)
+        if found is None:
+            return "", []
+        read = review_points(found[1].read_text(encoding="utf-8"))
+        return read["verdict"], [p["text"] for p in read["points"]
+                                 if p["section"] == "Verdict"]
+
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv

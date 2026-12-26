@@ -1,5 +1,6 @@
 """Unit tests for career_apply. Run: python3 -m unittest discover -s tools/career-apply"""
 import contextlib
+import hashlib
 import io
 import json
 import shutil
@@ -769,6 +770,218 @@ class Review(Base):
         self.assertNotIn("response rate", out)
         variant_line = next(l for l in out.splitlines() if l.strip().startswith("backend"))
         self.assertTrue(variant_line.rstrip().endswith("answered"), variant_line)
+
+
+
+class Pack(Base):
+    """The confirm-then-submit step: the client confirms one drafted
+    application, and only then is it submitted on the company's own site and
+    marked sent. `pack` is what that one confirmation is shown and what the
+    form is filled from; it must refuse anything that may not go out."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+    # As `jd add` writes a Greenhouse posting: the source is the company's own
+    # application page.
+    GH_JOB = {"schema": "li-scrape-job/1", "jobId": "4012345",
+              "source": "https://job-boards.greenhouse.io/examplecorp/jobs/4012345",
+              "title": "Platform Engineer", "company": "Example Corp",
+              "location": "Riverton",
+              "description": ["Experience with PostgreSQL and Kubernetes."]}
+    PDF = b"%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
+    LETTER = (ROOT / "examples" / "applications" / "acme-corp"
+              / "123-software-engineer-privacy-engineering" / "letter-v1.md")
+
+    def setUp(self):
+        super().setUp()
+        shutil.copy(self.ROOT / "examples" / "profile.example.yml",
+                    self.client / "profile.yml")
+        self.gh = self.client / "captures" / "2026-12-20T09-00-00Z"
+        self.gh.mkdir(parents=True)
+        (self.gh / "job.json").write_text(json.dumps(self.GH_JOB))
+        self.app = career_apply.ca.Application.of(self.client, self.GH_JOB, "4012345")
+
+    def freeze(self, variant="headline: Platform Engineer | Backend\n"):
+        """A cut frozen the way `cv version` freezes one, REVIEW.md skeleton
+        and pending VERSIONS.md row included."""
+        src = self.client / "build-src"
+        src.mkdir(exist_ok=True)
+        (src / "variant.yml").write_text(variant)
+        (src / "CV.pdf").write_bytes(self.PDF)
+        (src / "CV.md").write_text("# Ada Lovelace\nPlatform Engineer\n")
+        return self.app.freeze({n: src / n for n in ("variant.yml", "CV.pdf", "CV.md")},
+                               TODAY, "platform", "captures/2026-12-20T09-00-00Z")
+
+    def draft(self, verdict="submittable", note=None, status="drafted",
+              with_letter=True, **row):
+        """A drafted row naming a reviewed cut, with the letter written for it."""
+        version = self.freeze()
+        if verdict:
+            self.app.record_verdict(version, verdict, note)
+        if with_letter:
+            shutil.copy(self.LETTER, self.app.path / f"letter-{version}.md")
+        self.run_cli("add", str(self.client), str(self.gh), "--status", "drafted",
+                     "--variant", "platform", "--version", version)
+        if status != "drafted" or row:
+            doc = career_apply.load(self.client)
+            doc["applications"][0].update(status=status, **row)
+            career_apply.save(self.client, doc)
+        return version
+
+    def pack(self, *extra):
+        return self.run_cli("pack", str(self.client), "4012345", *extra)
+
+    def pack_error(self, *extra):
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = career_apply.main(["pack", str(self.client), "4012345", *extra],
+                                     today=TODAY)
+        return code, err.getvalue()
+
+    def test_a_reviewed_draft_packs_the_site_the_cut_the_letter_and_the_details(self):
+        self.draft()
+        code, d = self.pack()
+        self.assertEqual(code, 0)
+        self.assertEqual((d["id"], d["status"]), ("4012345", "drafted"))
+        self.assertEqual(d["url"], "https://job-boards.greenhouse.io/examplecorp/jobs/4012345")
+        self.assertEqual(d["cut"]["verdict"], "submittable")
+        self.assertEqual(Path(d["cv"]["path"]).read_bytes(), self.PDF)
+        self.assertEqual(d["cv"]["sha256"], hashlib.sha256(self.PDF).hexdigest())
+        self.assertEqual(Path(d["letter"]["path"]).name, "letter-v1.md")
+        self.assertTrue(d["letter"]["text"].startswith("Dear Hiring Team,"))
+        # examples/profile.example.yml, the client's facts the form asks for.
+        self.assertEqual(d["fields"], {
+            "name": "Ada Lovelace", "location": "London, UK",
+            "email": "ada@example.com", "phone": None,
+            "linkedin": "https://linkedin.com/in/example",
+            "github": "https://github.com/example", "website": None})
+
+    def test_the_letter_text_leaves_out_the_reviewers_comment(self):
+        # Every letter opens with a note for the review; pasted into a form it
+        # would reach the employer.
+        self.draft()
+        _, d = self.pack()
+        self.assertNotIn("<!--", d["letter"]["text"])
+        self.assertNotIn("read by the same reviews", d["letter"]["text"])
+        self.assertTrue(d["letter"]["text"].endswith("Sample Person"))
+
+    def test_a_cut_with_no_letter_packs_none(self):
+        self.draft(with_letter=False)
+        _, d = self.pack()
+        self.assertIsNone(d["letter"])
+
+    def test_the_cuts_own_contacts_are_what_the_form_gets(self):
+        # The form has to agree with the CV the cut shows, and a variant may
+        # replace the profile's contacts wholesale.
+        self.freeze(variant="contacts:\n  - href: mailto:ada.platform@example.com\n"
+                            "  - href: tel:+353-1-555-0100\n")
+        self.app.record_verdict("v1", "submittable", None)
+        self.run_cli("add", str(self.client), str(self.gh), "--status", "drafted",
+                     "--version", "v1")
+        _, d = self.pack()
+        self.assertEqual((d["fields"]["email"], d["fields"]["phone"],
+                          d["fields"]["linkedin"]),
+                         ("ada.platform@example.com", "+353-1-555-0100", None))
+
+    def test_submittable_with_confirmations_carries_what_the_client_confirms(self):
+        self.draft(verdict="submittable with confirmations",
+                   note="Confirm: led the audit-trail rollout (summary line).")
+        _, d = self.pack()
+        self.assertEqual(d["cut"]["confirmations"],
+                         ["Confirm: led the audit-trail rollout (summary line)."])
+
+    def test_only_a_drafted_row_is_packed(self):
+        # A row already sent must not go out twice, and a closed one not at all.
+        for status in ("sent", "interview", "withdrawn"):
+            with self.subTest(status=status):
+                self.reset_client()
+                self.draft(status=status)
+                code, err = self.pack_error()
+                self.assertEqual(code, 2)
+                self.assertIn(f"4012345 is {status}, not drafted", err)
+
+    def test_a_draft_naming_no_cut_is_refused(self):
+        self.draft(version=None)
+        code, err = self.pack_error()
+        self.assertEqual(code, 2)
+        self.assertIn("names no cut", err)
+
+    def test_a_cut_not_reviewed_submittable_is_refused(self):
+        for verdict, said in ((None, "not reviewed yet"), ("rejected", "rejected")):
+            with self.subTest(verdict=verdict):
+                self.reset_client()
+                self.draft(verdict=verdict)
+                code, err = self.pack_error()
+                self.assertEqual(code, 1)
+                self.assertIn(f"cut v1 of 4012345 is {said}", err)
+
+    def test_a_linkedin_address_is_refused_and_a_company_page_is_taken(self):
+        # Applying through LinkedIn writes to the client's account; the
+        # LinkedIn lane is read-only (docs/CONTRACT.md, hard rules).
+        self.draft(source=JOB["source"])
+        code, err = self.pack_error()
+        self.assertEqual(code, 2)
+        self.assertIn("is LinkedIn", err)
+        code, _ = self.pack_error("--url", "https://www.linkedin.com/jobs/view/4012345/apply/")
+        self.assertEqual(code, 2)
+        _, d = self.pack("--url", "https://careers.example.com/jobs/4012345/apply")
+        self.assertEqual(d["url"], "https://careers.example.com/jobs/4012345/apply")
+
+    def test_a_row_with_no_address_to_submit_on_is_refused(self):
+        self.draft(source=None)
+        code, err = self.pack_error()
+        self.assertEqual(code, 2)
+        self.assertIn("--url", err)
+
+    def test_the_digest_changes_with_what_the_client_confirms_and_only_that(self):
+        self.draft()
+        first = self.pack()[1]["digest"]
+        self.assertEqual(self.pack()[1]["digest"], first)
+        letter = self.app.path / "letter-v1.md"
+        text = letter.read_text()
+        # A reworded reviewer comment reaches no employer: same application.
+        letter.write_text(text.replace("Fabricated.", "Fabricated, reread."))
+        self.assertEqual(self.pack()[1]["digest"], first)
+        letter.write_text(text.replace("Dear Hiring Team,", "Dear Example Corp team,"))
+        self.assertNotEqual(self.pack()[1]["digest"], first)
+        letter.write_text(text)
+        self.assertNotEqual(
+            self.pack("--url", "https://careers.example.com/jobs/4012345")[1]["digest"],
+            first)
+        profile = self.client / "profile.yml"
+        profile.write_text(profile.read_text().replace("ada@example.com", "ada@example.org"))
+        self.assertNotEqual(self.pack()[1]["digest"], first)
+
+    def test_it_only_reads_and_the_row_stays_drafted(self):
+        self.draft()
+        before = {p: p.read_bytes() for p in self.client.rglob("*") if p.is_file()}
+        self.assertEqual(self.pack()[0], 0)
+        after = {p: p.read_bytes() for p in self.client.rglob("*") if p.is_file()}
+        self.assertEqual(before, after)
+        self.assertEqual(career_apply.load(self.client)["applications"][0]["status"],
+                         "drafted")
+
+    def test_the_text_output_names_the_site_the_cut_and_the_digest(self):
+        self.draft()
+        digest = self.pack()[1]["digest"]
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(career_apply.main(["pack", str(self.client), "4012345"],
+                                               today=TODAY), 0)
+        out = buf.getvalue()
+        self.assertIn("submit on  https://job-boards.greenhouse.io/examplecorp/jobs/4012345",
+                      out)
+        self.assertIn("phone      (not in the profile)", out)
+        self.assertIn(f"digest     {digest}", out)
+
+    def reset_client(self):
+        """A fresh client for the next subTest: the ledger and the cut folder
+        start empty again."""
+        for p in ("applications.yml", "applications"):
+            target = self.client / p
+            if target.is_dir():
+                shutil.rmtree(target)
+            elif target.exists():
+                target.unlink()
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ This file is a pointer. Open the doc when its branch applies.
 - Branch, commit, PR and issue conventions, and why `PRIVATE.md` sits at the root: [docs/ENGINE.md](docs/ENGINE.md#conventions-ecosystem-standard).
 - Destination, milestones, backlog: [docs/PLAN.md](docs/PLAN.md); open work is GitHub issues.
 - Tailoring a CV to a posting: the `/tailor-cv` skill (`.claude/skills/tailor-cv/SKILL.md`). It reads the honest-framing constraints in `~/memory/domains/career.md` before drafting a variant.
+- Submitting a drafted application once the client confirms it: the `/submit-application` skill (`.claude/skills/submit-application/SKILL.md`), on the company's own site, never through LinkedIn.
 - Scraping LinkedIn: the `/linkedin-scrape` skill and `tools/linkedin-scrape/README.md`. The LinkedIn lane is read-only; a write to a LinkedIn account is out of bounds.
 
 ## Private data

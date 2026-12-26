@@ -96,6 +96,9 @@ The count `apply week` reports for one ISO week (Monday to Sunday): applications
 **Response rate**:
 What `apply review` reports over the **Application ledger** rows at `sent` or later: the share at `replied` or `interview`, overall, by **Variant** and by coverage band (how many of its posting's requirement terms the sent **Cut** carries). Below 15 rows sent it gives the counts only; a rejection is not a response.
 
+**Submission pack**:
+What `apply pack` gathers for one drafted **Application ledger** row: the company's application page, the **Cut** it names with its **Verdict**, the letter for that cut, the client's details from the **Profile**, and a digest of all of it. The client confirms that one application before it is submitted on the company's site; the row is set `sent` only after the site confirms the submission.
+
 **Prep pack**:
 `cv prep`: an interview pack with a story per CV claim, the gaps, and questions to ask, inventing nothing.
 
@@ -109,6 +112,7 @@ What `apply review` reports over the **Application ledger** rows at `sent` or la
 - A **Cut** gets one **Verdict** after the **Grounding review** and **Credibility review**; **Forbidden claims** block a build before it is frozen.
 - An **Application ledger** row is keyed by a **Vacancy id**, names the **Cut** sent and has one **Application status**.
 - A **Referral** sits in the same **Application ledger** and may name the **Vacancy id** it targets; the **Weekly number** counts both from the dates the ledger stamps.
+- A **Submission pack** is read from one `drafted` **Application ledger** row, the **Cut** it names (reviewed submittable) and the **Profile**; it never writes the ledger.
 - The **Response rate** reads each sent **Application ledger** row with the **Cut** it names and that cut's **Job snapshot**.
 - Every **Verb** but `doctor` belongs to one **Lane** and takes one **Client**; every verb answers with the **Envelope** under `--json`.
 

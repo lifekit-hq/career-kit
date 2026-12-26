@@ -329,5 +329,19 @@ class CvBuildThroughRenderCV(HomeCase):
         self.assertTrue(pdf.is_file(), pdf)
         self.assertEqual(pdf.parent, self.home.path / "build" / clihome.CLIENT / "baseline")
 
+    def test_cv_ats_prints_the_headline_under_the_name(self):
+        # The PDF prints the headline under the name; the ATS text cv match
+        # reads has to carry it there too, which RenderCV's own Markdown omits.
+        built = self.home.run("cv", "build", "--json")
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        p = self.home.run("cv", "ats", "--json")
+        lines = envelope(self, p, "cv", "ats")["data"]["markdown"].split("\n")
+        # Read with a pattern, not PyYAML: CI's render job installs uv only.
+        example = (ROOT / "examples" / "profile.example.yml").read_text(encoding="utf-8")
+        name, headline = (re.search(rf"(?m)^{key}: (.+)$", example).group(1)
+                          for key in ("name", "headline"))
+        self.assertEqual(lines[0], f"# {name}'s CV")
+        self.assertEqual([l for l in lines[1:4] if l], [headline])
+
 if __name__ == "__main__":
     unittest.main()

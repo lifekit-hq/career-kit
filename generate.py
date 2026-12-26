@@ -488,12 +488,19 @@ def _check_entities(cv: dict[str, Any]) -> None:
         + listing)
 
 
-# RenderCV's Markdown header template renders phone, email, location, website and
-# social_networks, and nothing else: a custom_connection (our labelled link, e.g.
-# a short "LinkedIn" over a long profile URL) reaches the PDF but never the .md,
-# which is the text an ATS parser reads. So after the render, the connections the
-# template dropped are appended to the Markdown header.
+# RenderCV's Markdown header template (2.8, and upstream main as of 2026-12)
+# renders name, phone, email, location, website and social_networks, and nothing
+# else: the headline and every custom_connection (our labelled link, e.g. a short
+# "LinkedIn" over a long profile URL) reach the PDF but never the .md, which is
+# the text an ATS parser reads and the text `cv match`, the keyword tools and a
+# reviewer read. So after the render, the header lines the template dropped are
+# added back, and the build fails while any header text is still missing.
 _ICON_NETWORK = {"linkedin": "LinkedIn", "github": "GitHub"}
+
+# Every key to_rendercv can put in the RenderCV `cv` block besides `sections`;
+# each is printed in the PDF header, so ats_header_gaps has to vouch for it.
+_SCALAR_HEADER = ("name", "headline", "location", "email", "website")
+HEADER_FIELDS = (*_SCALAR_HEADER, "phone", "social_networks", "custom_connections")
 
 
 def ats_connection_lines(doc: dict[str, Any]) -> list[str]:
@@ -507,34 +514,81 @@ def ats_connection_lines(doc: dict[str, Any]) -> list[str]:
 
 
 def patch_ats_markdown(md: str, doc: dict[str, Any]) -> str:
-    """Append the custom connections the template dropped to the header block.
+    """Add the header lines the template dropped: the headline as its own line
+    directly under the `# <name>'s CV` title, where the PDF prints it under the
+    name, and the custom connections after the header's last `- ` bullet.
 
-    The header is the run of `- ` bullets under the `# <name>'s CV` title, ending
-    at the next heading. Idempotent: a bullet already present is not repeated.
+    The header runs from the title to the next heading. Idempotent: a headline
+    already in the header, or a bullet already present, is not repeated.
     """
     lines = md.split("\n")
-    start = next((i for i, l in enumerate(lines) if l.startswith("# ")), None)
-    if start is None:
+    # The title is the first line the template writes; any other first line
+    # means the template changed shape, and patching under some later "# "
+    # heading would put the header into a section. ats_header_gaps then fails.
+    start = next((i for i, l in enumerate(lines) if l.strip()), None)
+    if start is None or not lines[start].startswith("# "):
         return md
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("#")),
                len(lines))
-    last = max((i for i in range(start + 1, end) if lines[i].startswith("- ")),
-               default=start)
-    have = set(lines[start:end])
-    add = [l for l in ats_connection_lines(doc) if l not in have]
-    if not add:
-        return md
-    lines[last + 1:last + 1] = add
+    header = lines[start:end]
+    # Bullets first: they sit below the headline, so inserting them leaves the
+    # title's index valid for the headline.
+    add = [l for l in ats_connection_lines(doc) if l not in header]
+    if add:
+        last = max((i for i in range(start + 1, end) if lines[i].startswith("- ")),
+                   default=start)
+        lines[last + 1:last + 1] = add
+    headline = str((doc.get("cv") or {}).get("headline") or "").strip()
+    if headline and not any(headline in l for l in header[1:]):
+        lines[start + 1:start + 1] = ["", headline]
     return "\n".join(lines)
 
 
+def _digits(text: str) -> str:
+    return re.sub(r"\D", "", text)
+
+
+def ats_header_gaps(md: str, doc: dict[str, Any]) -> list[str]:
+    """The header text of a generated RenderCV doc that the Markdown lacks, one
+    `field: text` per gap.
+
+    Compared on the words (`_phrase_key`), since the template rewrites the
+    punctuation around them: "Ada Lovelace" is printed as "# Ada Lovelace's CV".
+    A phone is compared on its digits, since the template prints it with spaces
+    where the input had none.
+    """
+    cv = doc.get("cv") or {}
+    words = f" {_phrase_key(md)} "
+    want = [(k, str(cv[k])) for k in _SCALAR_HEADER if cv.get(k)]
+    want += [(s.get("network", "social network"), str(s["username"]))
+             for s in cv.get("social_networks") or []]
+    want += [("link", str(c["placeholder"])) for c in cv.get("custom_connections") or []]
+    gaps = [f"{field}: {text}" for field, text in want
+            if f" {_phrase_key(text)} " not in words]
+    if cv.get("phone"):
+        phone = _digits(str(cv["phone"]))
+        if not any(phone in _digits(l) for l in md.split("\n")):
+            gaps.append(f"phone: {cv['phone']}")
+    return gaps
+
+
 def patch_ats_file(rendercv_yaml: Path, md_path: Path) -> bool:
-    """Patch the rendered Markdown in place; True when it changed."""
+    """Patch the rendered Markdown in place; True when it changed. Fails when a
+    header text the PDF prints is still missing from the Markdown afterwards:
+    an ATS text short of the PDF is how a keyword silently goes unmatched."""
     doc = yaml.safe_load(rendercv_yaml.read_text(encoding="utf-8"))
     before = md_path.read_text(encoding="utf-8")
     after = patch_ats_markdown(before, doc)
     if after != before:
         md_path.write_text(after, encoding="utf-8")
+    gaps = ats_header_gaps(after, doc)
+    if gaps:
+        raise SystemExit(
+            f"{len(gaps)} header text(s) the PDF prints are missing from the ATS "
+            f"Markdown {md_path.name}, so `cv ats` and `cv match` would not see "
+            "them. RenderCV's Markdown template has likely changed shape; adjust "
+            "patch_ats_markdown in generate.py:\n"
+            + "\n".join(f"  {g}" for g in gaps))
     return after != before
 
 
@@ -569,9 +623,10 @@ def main() -> None:
                     help="client under clients/ (default: clients/.default)")
     ap.add_argument("-o", "--out")
     ap.add_argument("--patch-ats", action="store_true",
-                    help="after RenderCV has rendered: append the custom "
-                         "connections (e.g. LinkedIn) its Markdown template "
-                         "drops to build/<client>/<variant>/*_CV.md")
+                    help="after RenderCV has rendered: add the headline and "
+                         "the custom connections (e.g. LinkedIn) its Markdown "
+                         "template drops to build/<client>/<variant>/*_CV.md; "
+                         "fails while any header text is still missing")
     args = ap.parse_args()
 
     client = args.client or default_client()

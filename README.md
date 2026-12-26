@@ -21,7 +21,9 @@ and delegates rendering to RenderCV (MIT) instead of a hand-rolled engine:
 
 RenderCV has no notion of "one profile → many variants"; that overlay is what
 career-kit adds. `generate.py` merges profile+variant and emits a RenderCV input
-file; RenderCV turns it into PDF + Markdown (the Markdown *is* the ATS text).
+file; RenderCV turns it into PDF + Markdown (the Markdown *is* the ATS text;
+`generate.py` adds back the headline and labelled links RenderCV's Markdown
+header leaves out).
 
 ## Layout
 

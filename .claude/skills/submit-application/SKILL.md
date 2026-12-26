@@ -25,6 +25,16 @@ the tracker (`data/applications.md`), the PDFs and the fact gate. Everything
 below runs from the career-ops checkout, or its data folder when
 `CAREER_OPS_DATA_DIR` is set.
 
+## Transition: a row drafted in career-kit's own ledger
+Until career-kit's code is deleted, an application drafted in `clients/<client>/applications.yml`
+(not a career-ops report) is submitted with the old verbs, with every hard rule below unchanged:
+`bin/career apply list --status drafted -c <client>`, then `bin/career apply pack <id> -c <client>
+--json` (add `--url <company page>` when the source is a LinkedIn posting) for the fields, CV file
+and letter. Steps 3 to 8 below apply with the pack's `digest` as the digest, and the confirmation
+covers the id, that digest and the filled form. Step 9 becomes `bin/career apply set <id> --status
+sent --notes "<old notes>; submitted on <site host> after the client's confirmation, pack <digest>"
+-c <client>`, and on no, `--status withdrawn`. This section goes with career-kit's code.
+
 ## Hard rules
 - **One confirmation covers one application**: the report number, the pack
   digest and the filled form it was shown. A changed digest, a form question it

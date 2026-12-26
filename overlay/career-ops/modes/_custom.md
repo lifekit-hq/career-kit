@@ -27,9 +27,12 @@ client data belongs here.
 5. **Forbidden claims are a gate.** A claim a review finds the facts cannot back goes
    into `config/cv-facts.json` `forbidden_phrases`, written in both its hyphen and
    its space spelling (the gate matches the exact text). Never reword around the list.
-6. **A tailored CV and letter are reviewed before the candidate sees them**
+6. **Date every internal-referral ask.** When a contact of type `internal-referral` is
+   saved or asked, put `referral asked YYYY-MM-DD` in its notes cell in
+   `data/contacts.tsv`; the weekly count reads that date.
+7. **A tailored CV and letter are reviewed before the candidate sees them**
    (`/review-application`). The session that drafted them is never their only judge.
-7. **Voice:** `voice-dna.md` in this folder's parent. No hedges, no "so that", implied
+8. **Voice:** `voice-dna.md` in this folder's parent. No hedges, no "so that", implied
    first person.
 
 ## Custom Workflows

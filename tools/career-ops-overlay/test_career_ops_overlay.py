@@ -30,10 +30,11 @@ STATUS_LOG = (
 )
 CONTACTS = (
     "# name\tcompany\ttype\ttitle\tphone\temail\tlinkedin\ttracker#\tnotes\n"
-    "Ada Example\tExampleCo\tinternal-referral\t\t\t\t\t13\t\n"
-    "Bo Example\tSampleCo\trecruiter\t\t\t\t\t14\t\n"
-    "Cy Example\tDemoCo\tinternal-referral\t\t\t\t\t12\t\n"   # applied last week
-    "Di Example\tTrialCo\tinternal-referral\t\t\t\t\t16\t\n"  # retracted
+    "Ada Example\tExampleCo\tinternal-referral\t\t\t\t\t13\treferral asked 2026-12-22\n"
+    "Bo Example\tSampleCo\trecruiter\t\t\t\t\t14\treferral asked 2026-12-22\n"     # wrong type
+    "Cy Example\tDemoCo\tinternal-referral\t\t\t\t\t12\treferral asked 2026-12-15\n"  # last week
+    "Di Example\tTrialCo\tinternal-referral\t\t\t\t\t-\treferral asked 2026-12-27\n"   # no application yet, Sunday
+    "Ed Example\tOtherCo\tinternal-referral\t\t\t\t\t-\tmet at a meetup\n"            # no asked date
 )
 
 
@@ -52,7 +53,7 @@ class WeeklyCount(unittest.TestCase):
         out = run_count(STATUS_LOG, CONTACTS, "2026-12-24")
         self.assertIn("Week 2026-12-21 to 2026-12-27", out)
         self.assertIn("Applications marked Applied: 3", out)
-        self.assertIn("Internal-referral contacts on them: 1", out)
+        self.assertIn("Internal-referral contacts asked: 2", out)
 
     def test_missing_files_count_zero(self):
         with tempfile.TemporaryDirectory() as tmp:

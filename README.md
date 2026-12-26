@@ -6,6 +6,17 @@ truth for a client's facts; per-role variants control framing;
 [RenderCV](https://github.com/rendercv/rendercv) renders ATS-clean PDFs. Part of
 the lifekit ecosystem — a local tool/skill, not a deployed service.
 
+## career-ops overlay
+
+career-kit does not own what open source already does. The career-ops overlay
+(`overlay/career-ops/`, `tools/career-ops-overlay/`, the `/submit-application` and
+`/review-application` skills) adds only what career-ops lacks.
+
+**Tested against career-ops 2.0.0** (tag `career-ops-v2.0.0`, MIT, used
+unchanged). Re-test before moving to another version. Everything below this
+section describes the engine that the overlay sits beside; nothing in it was
+removed.
+
 ## Why
 
 Tailoring a CV per role shouldn't mean editing a template. The truth (who/

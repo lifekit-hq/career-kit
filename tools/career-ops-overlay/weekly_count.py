@@ -1,0 +1,49 @@
+"""Weekly count: applications marked Applied and internal-referral contacts.
+
+    python3 weekly_count.py <career-ops data dir> [YYYY-MM-DD]
+
+Reads status-log.tsv ({tracker#} {date} {from} {to} {source}) and contacts.tsv.
+The date picks its Monday-Sunday week (default today). A `-` target retracts the
+row's latest entry. contacts.tsv has no date, so a referral counts in the week
+its tracker# was marked Applied.
+"""
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+
+
+def rows(path: Path):
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").replace("\r", "").split("\n"):
+            if line.strip() and not line.startswith("#"):
+                yield [c.strip() for c in line.split("\t")]
+
+
+def applied_in_week(log: Path, first: str, last: str) -> set[str]:
+    seen: dict[str, list[tuple[str, str]]] = {}
+    for num, day, _from, to, *_ in (r + [""] * 5 for r in rows(log)):
+        if not (num.isdigit() and day and to):
+            continue
+        if to != "-":
+            seen.setdefault(num, []).append((day, to.lower()))
+        elif seen.get(num):
+            seen[num].pop()
+    return {n for n, obs in seen.items() if any(t == "applied" and first <= d <= last for d, t in obs)}
+
+
+def main(argv: list[str]) -> int:
+    if not argv:
+        return print(__doc__, file=sys.stderr) or 2
+    day = date.fromisoformat(argv[1]) if len(argv) > 1 else date.today()
+    monday = day - timedelta(days=day.weekday())
+    first, last = monday.isoformat(), (monday + timedelta(days=6)).isoformat()
+    applied = applied_in_week(Path(argv[0]) / "status-log.tsv", first, last)
+    referrals = [r for r in rows(Path(argv[0]) / "contacts.tsv")
+                 if len(r) > 7 and r[2] == "internal-referral" and r[7] in applied]
+    print(f"Week {first} to {last}\nApplications marked Applied: {len(applied)}")
+    print(f"Internal-referral contacts on them: {len(referrals)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

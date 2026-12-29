@@ -73,11 +73,10 @@ let the LLM (you) turn text → JSON. Never OCR the screenshots.**
 - **Privacy:** scraped output is third-party personal data. It goes under an
   ignored path (`tools/linkedin-scrape/out-*/` or `captures/`) — NEVER commit it.
   Only tool *code* is tracked. See `PRIVATE.md`.
-- **Session tokens:** to reuse cookies with a library, export them to a local file
-  and pass them through — never print `li_at`/`JSESSIONID` values to logs (the
-  sandbox classifier blocks that, correctly). Delete any exported cookie file after.
-- **Rate discipline:** human-paced, one profile at a time. It's Denys's account;
-  bursts trip LinkedIn's anti-abuse guard and risk the account. Don't loop over many
-  profiles; if he needs volume, point him at a paid scraper.
+- **Session tokens:** never copy, export or print cookies (`li_at`, `JSESSIONID`);
+  the rule for the crew's use of job-platform accounts is in `/job-sites-sweep`.
+- **Rate discipline:** human-paced, one profile at a time, inside that skill's daily
+  page-load budget. It's the client's account; bursts trip LinkedIn's anti-abuse
+  guard and risk it. Don't loop over many profiles, and never suggest a paid scraper.
 - **Don't OCR screenshots** — the DOM text is exact and free; pixels lose fidelity
   (esp. Cyrillic/emoji). Screenshots are a human artifact / vision fallback only.

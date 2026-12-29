@@ -178,6 +178,8 @@ one JSON object to stdout:
   a failure that skips it breaks callers that do `json.loads(stdout)`.
   `tools/career-cli/test_envelope.py` holds the whole taxonomy to it.
 
+`bin/career-readback` sits outside the lane grammar, like `doctor`: its default output is TOON for agents (docs/READBACK.md); under `--json` it answers with this envelope (`lane: readback`, `client: null`) and the exit codes below.
+
 ## Exit codes
 
 | Code | Meaning |

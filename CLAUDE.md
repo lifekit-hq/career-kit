@@ -14,6 +14,7 @@ This file is a pointer. Open the doc when its branch applies.
 - Tailoring a CV to a posting: the `/tailor-cv` skill (`.claude/skills/tailor-cv/SKILL.md`). It reads the honest-framing constraints in `~/memory/domains/career.md` before drafting a variant.
 - Submitting a drafted application once the client confirms it: the `/submit-application` skill (`.claude/skills/submit-application/SKILL.md`), on the company's own site, never through LinkedIn.
 - Keeping every career surface true and up to the bar (facts, numbers, cadence, owed changes, chore line, AXI rule): the `/career-upkeep` skill (`.claude/skills/career-upkeep/SKILL.md`).
+- Reading a saved LinkedIn, Djinni or GitHub page back against the CV data (the Friday compare): `bin/career-readback`, spec in [docs/READBACK.md](docs/READBACK.md).
 - Scraping LinkedIn: the `/linkedin-scrape` skill and `tools/linkedin-scrape/README.md`; its CDP route on the career-kit Chrome is stopped for the client's own account. The one rule for what the crew may read or write on LinkedIn and Djinni, and the weekday sweep: the `/job-sites-sweep` skill (`.claude/skills/job-sites-sweep/SKILL.md`).
 
 ## Private data

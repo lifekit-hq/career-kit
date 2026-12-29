@@ -50,6 +50,8 @@ bin/career apply pack <vacancy-id> [--url URL] [-c client]  # what one drafted a
 
 bin/career doctor [-c client]  # preflight: python, uv/uvx, CDP Chrome, client, design (the one verb outside a lane)
 
+bin/career-readback [diff [--surface linkedin|github|djinni] [--file PATH] [--data DIR] [--full]]  # read a saved surface back against career-ops' cv.md and numbers.md (TOON, read-only; spec: docs/READBACK.md)
+
 bin/cv build [variant] [-c client]   # back-compat alias: merge YAML + render -> PDF
 bin/cv ats   [variant] [-c client]   # print RenderCV's .md (the exact text an ATS parser sees)
 bin/cv match [variant] <jd> [-c client]   # list JD keywords absent from the CV text
@@ -94,5 +96,6 @@ One `tools/<dir>` per verb family, each with its own tests; `bin/career` resolve
 | `jd-add/` | `jd add` |
 | `career-apply/` | `apply add`, `apply list`, `apply set`, `apply followup`, `apply refer`, `apply outcome`, `apply referrals`, `apply week`, `apply review`, `apply pack` (the application ledger, referrals, the weekly number, the response rate and the submission pack; `apply review` reads `jd-intel/`'s requirement terms) |
 | `career-doctor/` | `doctor` |
+| `career-readback/` | `career-readback` (outside the lane grammar: TOON by default, the envelope under `--json`) |
 | `career-cli/` | none: contract-level tests over `bin/career` itself (envelope, exit codes, the docs naming every verb, the no-client-identities privacy guard) |
 | `domain-invariants/`, `harness/` | none: the domain-invariant slots for variants and job snapshots; the harness checks, render gate and scorecard |

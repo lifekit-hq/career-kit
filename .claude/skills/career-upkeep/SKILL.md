@@ -25,6 +25,8 @@ rule in `.claude/skills/job-sites-sweep/SKILL.md`; this file never restates it.
 
 The Friday read-back covers every row: LinkedIn profile and own posts, Djinni,
 the CV against the data root, GitHub.
+`bin/career-readback` (spec: `docs/READBACK.md`) does the compare for contact lines, role dates and numbers;
+the rest of the read is by hand against the bar.
 
 ## The one fact source
 career-ops' data root is the only place a career fact lives. Which server and
@@ -82,7 +84,7 @@ Every career task's report ends with one line per chore done by hand:
 `Chores by hand: verb | input | output | minutes`. None done: `Chores by hand: none`.
 
 ## The tool rule
-A chore seen 3 times with the same input and output becomes an AXI candidate.
+A chore seen 3 times with the same input and output becomes an AXI candidate (the first, `career-readback`, came from reading LinkedIn back against the CV).
 Build it to Kun Chen's AXI principles (token-efficient TOON output, one command
 per job, structured errors), check the design with `/kun`, and put the
 open-source verdict in the report (the standing open-source rule: candidate, or not and which test

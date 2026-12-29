@@ -116,7 +116,12 @@ The one place this rule lives; other files point here.
    profile README and pins signed out (not a LinkedIn load). Copy the facts
    from the data root and read the numbers file; recount each number with its
    command, which reads only public pages or copied files. If the numbers file is missing,
-   say so on the card and ask the first mate to create it. Show each
+   say so on the card and ask the first mate to create it. Run
+   `bin/career-readback diff --data <the copied data root> --file <the saved
+   profile PDF>` for LinkedIn, and again with `--surface djinni` or `--surface
+   github` and `--file` the saved text of that page; it lists each difference in
+   contact lines, role dates and numbers. Read what it leaves out (headline,
+   about, skills, posts, the number's wording) by hand against the bar. Show each
    difference from the data root as a profile-change item with its own yes.
    A difference in a CV fact is handed to the first mate with needs_firstmate,
    never edited here. Check only owed entries with `written_at` set, and remove each that reads

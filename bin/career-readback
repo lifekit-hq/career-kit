@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# career-readback - read a surface back against the CV data. Spec: docs/READBACK.md
+exec python3 "$(cd "$(dirname "$0")/.." && pwd)/tools/career-readback/career_readback.py" "$@"

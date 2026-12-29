@@ -112,7 +112,8 @@ The one place this rule lives; other files point here.
    say so on the card and ask the first mate to create it. Show each
    difference from the data root as a profile-change item with its own yes.
    A difference in a CV fact is handed to the first mate with needs_firstmate,
-   never edited here. Remove each owed entry that reads back as approved.
+   never edited here. Check only owed entries with `written_at` set, and remove each that reads
+   back as approved.
 7. **One card.** Postings (each with apply / skip; a Djinni-only posting shows its
    cover message with edit, and says the client's Djinni profile goes with it), messages (each with its
    draft, send / edit / skip) and profile changes (each with its text), every
@@ -128,13 +129,14 @@ The one place this rule lives; other files point here.
    rule 4. Also act on `sweeps/owed.json` (see `career-upkeep`): each entry is a
    change the client already approved on another card, naming that card and
    item, with the exact text. Write an entry only when its `written_at` is
-   absent, only that text, inside the same budget and rules; then set
-   `written_at` and list it with the sends. Never write an entry twice; the
+   absent, only that text, inside the same budget and rules; set `written_at`
+   after any attempt and list it with the sends. An unclear outcome is not a
+   retry: ask the client, as in step 8. Never write an entry twice; the
    Friday read-back removes it once the surface reads back right.
    Report what was sent, what was skipped and the counts. List each Djinni
    application (company, title, link, time) and hand the list to the first mate
    with needs_firstmate, to record as Applied in career-ops on the server; the
    sweep cannot write there.
-11. **A dry sweep** runs steps 1 to 7 (and 6a on a Friday) and sends
+10. **A dry sweep** runs steps 1 to 7 (and 6a on a Friday) and sends
    nothing: the card shows the proposals, lists each unwritten owed entry as
    would-write, and says no sends were made.

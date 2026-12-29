@@ -20,7 +20,7 @@ rule in `.claude/skills/job-sites-sweep/SKILL.md`; this file never restates it.
 |---|---|---|
 | LinkedIn profile and posts | Friday: own profile saved to PDF, one page load | the weekday sweep, after the client's yes on that item |
 | Djinni profile | Friday: read in the task browser | the weekday sweep, after the client's yes on that item |
-| CV and applications (career-ops) | any day: the rendered CV and the career-ops report | the first mate edits the CV facts in career-ops; variants are drafted from them (`/tailor-cv` is stale until the engine deletion lands, never a fact source); `/submit-application` sends |
+| CV and applications (career-ops) | any day: the rendered CV and the career-ops report | the first mate edits the CV facts in career-ops; career-ops tailoring drafts variants and `/review-application` reviews them; `/submit-application` sends |
 | GitHub profile README and pins | Friday: public page, signed out | a pull request on the profile repository, merged on the client's yes |
 
 The Friday read-back covers every row: LinkedIn profile and own posts, Djinni,
@@ -64,10 +64,11 @@ A CV fact edit goes to the first mate.
 
 `owed.json` is a list of entries: `id`, `surface`, `card` and `item` (where the
 client said yes), `text` (the exact approved text, character for character) and
-`written_at` (absent until written). The sweep writes an entry once, only when
-`written_at` is absent, and only its `text`; it then sets `written_at`. The
-Friday read-back removes an entry whose surface reads back as its `text`. One
-that does not read back is never rewritten: it becomes a profile-change item
+`written_at` (absent until attempted). The sweep attempts an entry once, only when
+`written_at` is absent, and only its `text`; it sets `written_at` after any
+attempt, and when the outcome is unclear it asks the client and never repeats it. The
+Friday read-back checks only entries with `written_at` set and removes one whose
+surface reads back as its `text`. One that does not read back is never rewritten: it becomes a profile-change item
 with its own yes.
 
 ## The bar

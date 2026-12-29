@@ -72,7 +72,8 @@ The one place this rule lives; other files point here.
 ## Steps
 1. **Check the hold and the day's budget.** Stop LinkedIn writes if
    `sweeps/linkedin-hold.json` exists. Read today's counts from
-   `sweeps/<date>.json` (`{"linkedin_page_loads": n, "sends": n, "sent": [...]}`;
+   `sweeps/<date>.json` (`{"linkedin_page_loads": n, "sends": n, "sent": [...],
+   "shown": [...]}`;
    absent means zero) in the sweep state folder. Update it after every page load
    and every send, not only at the end, and stop short of either limit. Each
    `sent` entry names the card and item whose yes allowed it.
@@ -91,8 +92,9 @@ The one place this rule lives; other files point here.
    - If a file is missing or the receipt's `date` is more than one day old, say
      so on the card instead of falling back to another source.
    - **Never** use LinkedIn job search.
-3. **Inboxes, task browser.** Open LinkedIn messaging (it opens the newest
-   thread, so that thread counts as read: say so on the card), then Djinni
+3. **Inboxes, task browser.** Open LinkedIn messaging (LinkedIn marks the
+   newest thread read as it opens, so read that thread as unread if it was
+   unread before, and say so on the card), then Djinni
    messages. On a
    sign-in page, hand the browser to the client (a sign-in hand-off card) and go
    on after. A captcha, identity check or warning is handed to the client the

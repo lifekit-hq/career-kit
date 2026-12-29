@@ -42,8 +42,8 @@ floor. A number on a surface and not in the file is a defect: add it before the
 text ships. The file lives on the server beside the facts, so the first mate
 writes it. Each recount command reads only public pages or files the sweep can
 copy from the data root (`cv.md`, `config/profile.yml`). While it does
-not exist, the Friday read-back says so on the card, flags no number as true or
-false (differences in other facts still show), and asks the first mate to create it.
+not exist, the Friday read-back says so on the card, skips the recount, still shows
+any number that differs from `cv.md` as a difference marked not recounted, and asks the first mate to create it.
 
 ## Cadence
 - **Weekday**: the sweep (`job-sites-sweep`): feeds, inboxes, one card.

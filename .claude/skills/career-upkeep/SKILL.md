@@ -33,7 +33,7 @@ mate), never from a public file. The vault holds rules and voice only, no facts.
 differs from the data root is wrong until shown otherwise.
 
 ## The numbers file
-A private file in the data root lists every number any surface shows. One row
+A private file in the data root, `numbers.md`, lists every number any surface shows. One row
 each: the number as written, the surfaces that show it, its source, and the
 recount command. Each number is written as a floor that stays true ("over 100"
 once the count passed 100), so a recount only changes the text when it crosses a

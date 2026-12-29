@@ -20,13 +20,16 @@ rule in `.claude/skills/job-sites-sweep/SKILL.md`; this file never restates it.
 |---|---|---|
 | LinkedIn profile and posts | Friday: own profile saved to PDF, one page load | the weekday sweep, after the client's yes on that item |
 | Djinni profile | Friday: read in the task browser | the weekday sweep, after the client's yes on that item |
-| CV and applications (career-ops) | any day: the rendered CV and the career-ops report | the first mate edits the CV facts; `/tailor-cv` drafts variants; `/submit-application` sends |
+| CV and applications (career-ops) | any day: the rendered CV and the career-ops report | the first mate edits the CV facts in career-ops; variants are drafted from them (`/tailor-cv` is stale until the engine deletion lands, never a fact source); `/submit-application` sends |
 | GitHub profile README and pins | Friday: public page, signed out | a pull request on the profile repository, merged on the client's yes |
+
+The Friday read-back covers every row: LinkedIn profile and own posts, Djinni,
+the CV against the data root, GitHub.
 
 ## The one fact source
 career-ops' data root is the only place a career fact lives. Which server and
-folder hold it comes from the run's brief or the private vault page, never from a
-public file. The vault holds rules and voice only, no facts. A surface that
+folder hold it comes from the run's brief (where it names none, ask the first
+mate), never from a public file. The vault holds rules and voice only, no facts. A surface that
 differs from the data root is wrong until shown otherwise.
 
 ## The numbers file
@@ -35,7 +38,11 @@ each: the number as written, the surfaces that show it, its source, and the
 recount command. Each number is written as a floor that stays true ("over 100"
 once the count passed 100), so a recount only changes the text when it crosses a
 floor. A number on a surface and not in the file is a defect: add it before the
-text ships.
+text ships. The file lives on the server beside the facts, so the first mate
+writes it. Each recount command reads only public pages or files the sweep can
+copy from the data root (`cv.md`, `config/profile.yml`). While it does
+not exist, the Friday read-back says so on the card, flags no number as true or
+false, and asks the first mate to create it.
 
 ## Cadence
 - **Weekday**: the sweep (`job-sites-sweep`): feeds, inboxes, one card.
@@ -47,14 +54,24 @@ text ships.
   count (at most one post a month, none rather than a weak one) and the chores.
 
 ## A changed fact is owed everywhere
-When a fact changes, every surface that shows it is owed that day. Record each
-owed change in `sweeps/owed.json` in the sweep state folder only when the client
-already approved it on a card (name the card and the item); an unapproved change
-goes on the next sweep card as its own item instead. A CV fact edit goes to the
-first mate. Clear an entry when the surface reads back right.
+When a fact changes, every surface that shows it is owed that day. Owed changes
+the client already approved on another card go in `sweeps/owed.json` in the
+sweep state folder, on the computer that runs the sweep. A task on another
+computer cannot write there: it hands the entry to the first mate with
+needs_firstmate, who puts it in the next sweep's brief, and the sweep records it.
+A change not yet approved goes on the next sweep card as its own item.
+A CV fact edit goes to the first mate.
+
+`owed.json` is a list of entries: `id`, `surface`, `card` and `item` (where the
+client said yes), `text` (the exact approved text, character for character) and
+`written_at` (absent until written). The sweep writes an entry once, only when
+`written_at` is absent, and only its `text`; it then sets `written_at`. The
+Friday read-back removes an entry whose surface reads back as its `text`. One
+that does not read back is never rewritten: it becomes a profile-change item
+with its own yes.
 
 ## The bar
-Every field and post is judged against part impress-bar's vault page: the bar per
+Every field and post is judged against the bar, `~/memory/domains/voice/linkedin/bar.md` in the vault, and written in the voice of `~/memory/domains/voice/linkedin/voice.md`: the bar per
 surface, the post voice guide and the post test. Read it before drafting. A
 draft that fails it is never shown; post nothing rather than a weak post.
 
@@ -66,5 +83,5 @@ Every career task's report ends with one line per chore done by hand:
 A chore seen 3 times with the same input and output becomes an AXI candidate.
 Build it to Kun Chen's AXI principles (token-efficient TOON output, one command
 per job, structured errors), check the design with `/kun`, and put the
-open-source verdict in the report (`d:d-qbfgz9`: candidate, or not and which test
+open-source verdict in the report (the standing open-source rule: candidate, or not and which test
 failed).

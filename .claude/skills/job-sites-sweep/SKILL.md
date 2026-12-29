@@ -21,9 +21,17 @@ from here (step 8).
 - **Sweep state** (`sweeps/linkedin-hold.json`, `sweeps/<date>.json`): a folder on
   the client's own computer that outlives each task, `$CAREER_KIT_HOME/sweeps/`.
   The sweep writes only here.
-- **Feed files** (career-ops scan output, Djinni postings, seen record): career-ops'
-  data folder on the server that holds it. The sweep cannot write there; it
-  copies each file with `infinitary-files-axi get` and reads the copy.
+- **Feed files**: career-ops' data folder on the server that runs the weekday
+  scan (its checkout's `.career-ops-data` names the folder). The sweep cannot
+  write there; it copies each file with `infinitary-files-axi get` and reads the
+  copy. Paths are inside that folder:
+  - `data/scan-receipt.json`: the last scan's receipt; its `date` is the day
+    it ran, `errors` and `failed_boards` the boards it could not read.
+  - `data/scan-history.tsv`: the seen record, one row per posting the scan has
+    ever met (`url`, `first_seen`, `portal`, `title`, `company`, `status`).
+  - `data/parser-output/djinni/postings.json`: each posting Djinni's filtered
+    feed lists now, by Djinni id: `company`, `location`, `description`,
+    `direct_apply` (applied with Djinni's own Apply) and `first_seen`.
 
 ## The rule for job-platform accounts
 The one place this rule lives; other files point here.
@@ -66,13 +74,17 @@ The one place this rule lives; other files point here.
    and every send, not only at the end, and stop short of either limit. Each
    `sent` entry names the card and item whose yes allowed it.
 2. **Feeds, no browser.** Copy the server's feed files (see Where files live) and
-   read them; the sweep writes none of them.
-   - career-ops `scan` new postings, run each weekday before the sweep.
-   - The Djinni postings from the public feed (`djinni.co/jobs/rss/` with the
-     client's jobs-page filters), parsed by the private local parser kept in the
-     data root, and the record of postings already seen, so repeats are skipped.
-     Both come from the server-side feed job, not from this skill. If a file is missing or older
-     than one day, say so on the card instead of falling back to another source.
+   read them; the sweep writes none of them. career-ops `scan` runs each weekday
+   before the sweep over every board in its `portals.yml`, Djinni's public feed
+   (`djinni.co/jobs/rss/` with the client's jobs-page filters) among them,
+   through a private local parser kept only in that data folder.
+   - New postings are the `scan-history.tsv` rows with status `added` first
+     seen after the date of the newest earlier `sweeps/<date>.json` (every such
+     row on the first sweep). An older row is a repeat and is skipped.
+   - A posting on `djinni.co/jobs/` takes its company, location and Apply route
+     from `postings.json`, by the id in its URL.
+   - If a file is missing or the receipt's `date` is more than one day old, say
+     so on the card instead of falling back to another source.
    - **Never** use LinkedIn job search.
 3. **Inboxes, task browser.** Open LinkedIn messaging, then Djinni messages. On a
    sign-in page, hand the browser to the client (a sign-in hand-off card) and go

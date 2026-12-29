@@ -31,10 +31,13 @@ The one place this rule lives; other files point here.
    on the sweep card or on another card that shows the exact text (a planned
    post), and only the text they were shown.
 2. **Allowed writes**: a reply to a message from a person who wrote first, on
-   LinkedIn or Djinni; a profile edit the client ticked; a post the client ticked.
+   LinkedIn or Djinni; a profile edit the client ticked; a post the client ticked;
+   an application through Djinni's own Apply on a posting the client ticked, one
+   at a time, counted among the day's sends. A posting with a company application
+   page goes through `/submit-application` instead.
 3. **Never**: connection invitations, likes, comments, follows, a message to a
    person who has not written first, Easy Apply or any application through a
-   LinkedIn or Djinni account, copied cookies or a copy of the client's browser
+   LinkedIn account, copied cookies or a copy of the client's browser
    profile, attaching to a browser the client has open (`connectOverCDP`), paid
    tools or paid scrapers, LinkedIn job search.
 4. **Stop** every LinkedIn write at a sign-in prompt, captcha, identity check or
@@ -87,7 +90,11 @@ The one place this rule lives; other files point here.
    draft, send / edit / skip) and profile changes (each with its text), every
    item with its own yes. Anything the client accepts for apply goes on to
    `/submit-application`, which asks its own confirmation.
-8. **Act, one item at a time**, only on ticked items, within rule 5. Stop on
+8. **Djinni applications**: for a ticked posting that has no company application
+   page, press Djinni's own Apply once with the cover text the client saw, then
+   screenshot the confirmation. An unclear outcome is not a send: never press
+   again; ask the client.
+9. **Act, one item at a time**, only on ticked items, within rule 5. Stop on
    rule 4. Report what was sent, what was skipped and the counts.
-9. **A dry sweep** runs steps 1 to 7 and sends nothing: the card shows the
+10. **A dry sweep** runs steps 1 to 7 and sends nothing: the card shows the
    proposals and says no sends were made.

@@ -49,6 +49,7 @@ client data belongs here.
 
 - Never press Submit, Send or Apply without the candidate confirming that one
   application (`/submit-application`).
-- Never apply through LinkedIn or Djinni (rules for job-platform accounts: `/job-sites-sweep`), and never attach to a browser the candidate already has
+- Never apply through LinkedIn. An application through Djinni's own Apply follows the
+  rule in `/job-sites-sweep`. Never attach to a browser the candidate already has
   open (`connectOverCDP`).
 - Never type, read back or store a sign-in, password or one-time code.

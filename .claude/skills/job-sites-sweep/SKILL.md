@@ -20,7 +20,8 @@ from here (step 8).
 ## Where files live
 - **Sweep state** (`sweeps/linkedin-hold.json`, `sweeps/<date>.json`): a folder on
   the client's own computer that outlives each task, `$CAREER_KIT_HOME/sweeps/`.
-  The sweep writes only here.
+  `$CAREER_KIT_HOME` is the career-kit checkout the sweep runs from. The sweep
+  writes only here.
 - **Feed files**: career-ops' data folder on the server that runs the weekday
   scan (its checkout's `.career-ops-data` names the folder). The sweep cannot
   write there; it copies each file with `infinitary-files-axi get` and reads the

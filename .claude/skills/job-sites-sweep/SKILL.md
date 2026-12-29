@@ -13,8 +13,9 @@ description: >-
 
 Runs as a crew task on the client's own computer, in Infinitary's own task
 browser, with the client's kept LinkedIn and Djinni sign-ins. It reads on its own and writes only
-what the client ticked. Applications are not sent from here: they go through
-`/submit-application` on the company's own site.
+what the client ticked. A posting with a company application page is applied
+through `/submit-application` on that site; a Djinni-only posting is applied
+from here (step 8).
 
 ## Where files live
 - **Sweep state** (`sweeps/linkedin-hold.json`, `sweeps/<date>.json`): a folder on
@@ -82,19 +83,26 @@ The one place this rule lives; other files point here.
    top few with a one-line reason each, and drop the already-seen postings (the seen record).
 5. **Draft** a reply per message in the CV voice (`overlay/career-ops/voice-dna.md`,
    truth rules in `modes/_custom.md`). Never invent a fact; a question the CV
-   does not answer is left as a question for the client.
+   does not answer is left as a question for the client. For each Djinni-only
+   posting, also draft a short cover message the same way.
 6. **First sweep only**: propose Djinni profile text matching the CV master and
    the LinkedIn text already drafted for the client, as a separate item, noting whether a Djinni profile
    exists.
-7. **One card.** Postings (each with apply / skip), messages (each with its
+7. **One card.** Postings (each with apply / skip; a Djinni-only posting shows its
+   cover message with edit, and says the client's Djinni profile goes with it), messages (each with its
    draft, send / edit / skip) and profile changes (each with its text), every
-   item with its own yes. Anything the client accepts for apply goes on to
-   `/submit-application`, which asks its own confirmation.
-8. **Djinni applications**: for a ticked posting that has no company application
-   page, press Djinni's own Apply once with the cover text the client saw, then
+   item with its own yes. A company-site posting the client accepts goes on to
+   `/submit-application`, which asks its own confirmation; a Djinni-only one
+   goes to step 8.
+8. **Djinni applications**, run inside step 9's loop: for a ticked posting that
+   has no company application page, press Djinni's own Apply once with the cover
+   message the client saw on the card, then
    screenshot the confirmation. An unclear outcome is not a send: never press
    again; ask the client.
 9. **Act, one item at a time**, only on ticked items, within rule 5. Stop on
-   rule 4. Report what was sent, what was skipped and the counts.
+   rule 4. Report what was sent, what was skipped and the counts. List each Djinni
+   application (company, title, link, time) and hand the list to the first mate
+   with needs_firstmate, to record as Applied in career-ops on the server; the
+   sweep cannot write there.
 10. **A dry sweep** runs steps 1 to 7 and sends nothing: the card shows the
    proposals and says no sends were made.

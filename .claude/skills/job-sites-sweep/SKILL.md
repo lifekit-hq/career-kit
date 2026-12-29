@@ -113,9 +113,19 @@ The one place this rule lives; other files point here.
    screenshot the confirmation. An unclear outcome is not a send: never press
    again; ask the client.
 9. **Act, one item at a time**, only on ticked items, within rule 5. Stop on
-   rule 4. Report what was sent, what was skipped and the counts. List each Djinni
+   rule 4. First read `sweeps/owed.json` (see `career-upkeep`): each entry is a
+   change the client already approved on another card, naming that card and
+   item. Write each in this step, inside the same budget and rules, and list it
+   with the sends; clear the entry once the surface reads back right.
+   Report what was sent, what was skipped and the counts. List each Djinni
    application (company, title, link, time) and hand the list to the first mate
    with needs_firstmate, to record as Applied in career-ops on the server; the
    sweep cannot write there.
-10. **A dry sweep** runs steps 1 to 7 and sends nothing: the card shows the
-   proposals and says no sends were made.
+10. **Fridays: read-back**, before step 7, so differences join the card.
+   Save the own LinkedIn profile to PDF (one page load, counted), read the
+   Djinni profile, and copy the facts from each. Recount every number in the
+   numbers file with its recount command. Show each difference from the data
+   root as a profile-change item with its own yes. A difference in a CV fact is
+   handed to the first mate with needs_firstmate, never edited here.
+11. **A dry sweep** runs steps 1 to 7 (and 10 on a Friday) and sends
+   nothing: the card shows the proposals and says no sends were made.

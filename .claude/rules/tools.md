@@ -13,4 +13,4 @@ paths:
 - One `tools/<dir>` per verb family, each with its own tests (`python3 -m unittest discover -s tools/<dir>`); CI discovers them, so a new directory joins the gate without a list edit.
 - Every verb honors `docs/CONTRACT.md`: JSON envelope via `--json`, exit codes, per-client resolution. `tools/career-cli/` holds the contract-level tests over `bin/career` itself, including the no-client-identities privacy guard.
 - Python only (`uv` scripts); bash stays thin glue in `bin/`.
-- The LinkedIn lane is read-only. A write to a LinkedIn account is out of bounds.
+- No `career` verb writes to a LinkedIn account; the rule for job-platform writes is in `.claude/skills/job-sites-sweep/SKILL.md`.

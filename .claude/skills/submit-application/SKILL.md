@@ -48,7 +48,7 @@ will not apply at all. This section goes with career-kit's code.
   for that step and take it back after. Never type, read back, store or ask for
   them in a message.
 - **Only the company's own application site.** Never LinkedIn Easy Apply or any
-  submission through a LinkedIn account; the LinkedIn lane is read-only.
+  submission through a LinkedIn or Djinni account; the rule for those accounts is in `/job-sites-sweep`.
 - **Never attach to a browser the client already has open**: no
   `connectOverCDP`, no remote-debugging port, no copy of their browser profile.
   Use the agent's own browser. career-ops' `node apply-scope.mjs

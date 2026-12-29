@@ -207,11 +207,9 @@ one JSON object to stdout:
 
 ## Hard rules
 
-- **The LinkedIn lane is READ-ONLY.** No command automates writes to a
-  LinkedIn account (profile edits, connection requests, posts). Rewrites are
-  paste-ready documents a human applies. This is a client-safety rule
-  (account restriction mid-job-hunt), not a technical limitation.
-- **Rate discipline**: capture is human-triggered, one profile at a time,
-  using the operator's own logged-in session (see tools/linkedin-scrape).
+- **Job-platform accounts**: what may be read or written on LinkedIn and
+  Djinni, and how fast, is one rule in
+  [`/job-sites-sweep`](../.claude/skills/job-sites-sweep/SKILL.md). No `career`
+  verb writes to such an account.
 - **Truth over keyword-matching**: no verb fabricates content; synthesis verbs
   frame facts that exist in the client's truth layer.

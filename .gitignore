@@ -23,3 +23,6 @@ __pycache__/
 
 # devclaw verify scratch (caches, venv, render output)
 /.devclaw/.work/
+
+# Job-sites sweep state: daily counts and the LinkedIn hold; personal, never committed
+/sweeps

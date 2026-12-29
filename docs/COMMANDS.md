@@ -58,9 +58,8 @@ uv run generate.py [variant] [-c client]  # merge only -> build/<client>/<varian
 
 `linkedin capture` needs the logged-in CDP Chrome from
 `tools/linkedin-scrape/README.md` and takes profiles only: a `/jobs/` URL is
-refused with a pointer to `linkedin jd`, which snapshots job posts. The
-LinkedIn lane is **read-only** — never automate writes to a LinkedIn account
-(contract hard rule).
+refused with a pointer to `linkedin jd`, which snapshots job posts. No verb writes to a LinkedIn account; the rule for the crew's own writes is in
+`.claude/skills/job-sites-sweep/SKILL.md`.
 
 `cv ats`, `cv match`, `cv letter`, `cv prep` and `linkedin keywords` read the
 built CV: run `cv build` for that variant first. A build fails on any phrase

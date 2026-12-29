@@ -12,6 +12,12 @@ description: >-
 
 # linkedin-scrape
 
+> **Stopped.** Its CDP route (the career-kit Chrome on port 9777) is stopped,
+> because it uses the client's own LinkedIn account. The crew reads LinkedIn only
+> from Infinitary's task browser, under the rule in `/job-sites-sweep`; this skill
+> is not used until it is rebuilt on that browser.
+> to a browser the client has open.
+
 Turn a `linkedin.com/in/<id>` profile into data you can analyze. The tool lives at
 `tools/linkedin-scrape/` in this repo. **Extract exact rendered text from the DOM;
 let the LLM (you) turn text → JSON. Never OCR the screenshots.**

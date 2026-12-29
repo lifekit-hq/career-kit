@@ -16,6 +16,14 @@ browser, with the client's kept LinkedIn and Djinni sign-ins. It reads on its ow
 what the client ticked. Applications are not sent from here: they go through
 `/submit-application` on the company's own site.
 
+## Where files live
+- **Sweep state** (`sweeps/linkedin-hold.json`, `sweeps/<date>.json`): a folder on
+  the client's own computer that outlives each task, `$CAREER_KIT_HOME/sweeps/`.
+  The sweep writes only here.
+- **Feed files** (career-ops scan output, Djinni postings, seen record): career-ops'
+  data folder on the server that holds it. The sweep cannot write there; it
+  copies each file with `infinitary-files-axi get` and reads the copy.
+
 ## The rule for job-platform accounts
 The one place this rule lives; other files point here.
 1. **Reads** (feeds, inbox, own profile) need no yes. **Writes** (a reply, a
@@ -30,9 +38,10 @@ The one place this rule lives; other files point here.
    profile, attaching to a browser the client has open (`connectOverCDP`), paid
    tools or paid scrapers, LinkedIn job search.
 4. **Stop** every LinkedIn write at a sign-in prompt, captcha, identity check or
-   warning from LinkedIn, and ask the client on a card. The stop outlasts the
-   sweep: write `sweeps/linkedin-hold.json` (date, what appeared) in the data
-   root, and every sweep that finds it makes no LinkedIn write until the client
+   warning from LinkedIn, whether met while reading or writing, and ask the
+   client on a card; the crew never answers a captcha or identity check. The stop
+   outlasts the sweep: write `sweeps/linkedin-hold.json` (date, what appeared) in
+   the sweep state folder, and every sweep that finds it makes no LinkedIn write until the client
    says to go on and the file is removed. A sign-in is handed to the client in
    the task browser; never type, read back or store one.
 5. **Budget per day**: at most 20 LinkedIn page loads (count each; the sweep
@@ -47,12 +56,13 @@ The one place this rule lives; other files point here.
 
 ## Steps
 1. **Check the hold and the day's budget.** Stop LinkedIn writes if
-   `sweeps/linkedin-hold.json` exists. Read today's counts from the data root's
-   `sweeps/<date>.json` (`{"linkedin_page_loads": n, "sends": n}`; absent means
-   zero). Update that file after every page load and every send, not only at the
-   end, and stop short of either limit.
-2. **Feeds, no browser.** Read what the data root already holds;
-   the sweep writes none of it.
+   `sweeps/linkedin-hold.json` exists. Read today's counts from
+   `sweeps/<date>.json` (`{"linkedin_page_loads": n, "sends": n, "sent": [...]}`;
+   absent means zero) in the sweep state folder. Update it after every page load
+   and every send, not only at the end, and stop short of either limit. Each
+   `sent` entry names the card and item whose yes allowed it.
+2. **Feeds, no browser.** Copy the server's feed files (see Where files live) and
+   read them; the sweep writes none of them.
    - career-ops `scan` new postings, run each weekday before the sweep.
    - The Djinni postings from the public feed (`djinni.co/jobs/rss/` with the
      client's jobs-page filters), parsed by the private local parser kept in the
@@ -62,7 +72,8 @@ The one place this rule lives; other files point here.
    - **Never** use LinkedIn job search.
 3. **Inboxes, task browser.** Open LinkedIn messaging, then Djinni messages. On a
    sign-in page, hand the browser to the client (a sign-in hand-off card) and go
-   on after. Read only unread threads; keep each page load counted. Skip a
+   on after. A captcha, identity check or warning is handed to the client the
+   same way, never answered by the crew, and stops LinkedIn writes (rule 4). Read only unread threads; keep each page load counted. Skip a
    thread whose latest message is the client's own.
 4. **Rank** new postings against the client's profile and CV master; keep the
    top few with a one-line reason each, and drop the already-seen postings (the seen record).

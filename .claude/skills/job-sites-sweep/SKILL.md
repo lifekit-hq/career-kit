@@ -82,14 +82,18 @@ The one place this rule lives; other files point here.
    (`djinni.co/jobs/rss/` with the client's jobs-page filters) among them,
    through a private local parser kept only in that data folder.
    - New postings are the `scan-history.tsv` rows with status `added` first
-     seen after the date of the newest earlier `sweeps/<date>.json` (every such
-     row on the first sweep). An older row is a repeat and is skipped.
+     seen after the date of the newest `sweeps/<date>.json` dated before today
+     (every such row on the first sweep). An older row is a repeat and is
+     skipped. A second sweep on the same day skips the postings today's file
+     already lists under `shown`; each sweep adds the postings it showed.
    - A posting on `djinni.co/jobs/` takes its company, location and Apply route
      from `postings.json`, by the id in its URL.
    - If a file is missing or the receipt's `date` is more than one day old, say
      so on the card instead of falling back to another source.
    - **Never** use LinkedIn job search.
-3. **Inboxes, task browser.** Open LinkedIn messaging, then Djinni messages. On a
+3. **Inboxes, task browser.** Open LinkedIn messaging (it opens the newest
+   thread, so that thread counts as read: say so on the card), then Djinni
+   messages. On a
    sign-in page, hand the browser to the client (a sign-in hand-off card) and go
    on after. A captcha, identity check or warning is handed to the client the
    same way, never answered by the crew, and stops LinkedIn writes (rule 4). Read only unread threads; keep each page load counted. Skip a
@@ -104,8 +108,9 @@ The one place this rule lives; other files point here.
    the LinkedIn text already drafted for the client, as a separate item, noting whether a Djinni profile
    exists.
 6a. **Fridays: read-back**, before step 7, so differences join the card. Save
-   the own LinkedIn profile to PDF (one page load, counted) and read the own
-   posts (one more counted load); read the Djinni profile; read the GitHub
+   the own LinkedIn profile to PDF (one page load, counted; the save opens a
+   second tab, close it) and read the own
+   posts (one more counted load); read the Djinni profile through its public page, not the edit form; read the GitHub
    profile README and pins signed out (not a LinkedIn load). Copy the facts
    from the data root and read the numbers file; recount each number with its
    command, which reads only public pages or copied files. If the numbers file is missing,

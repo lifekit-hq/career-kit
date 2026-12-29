@@ -29,7 +29,8 @@ the CV against the data root, GitHub.
 ## The one fact source
 career-ops' data root is the only place a career fact lives. Which server and
 folder hold it comes from the run's brief (where it names none, ask the first
-mate), never from a public file. The vault holds rules and voice only, no facts. A surface that
+mate), never from a public file. The data root is the folder the file
+`.career-ops-data` in that server's career-ops checkout names. The vault holds rules and voice only, no facts. A surface that
 differs from the data root is wrong until shown otherwise.
 
 ## The numbers file
@@ -42,7 +43,7 @@ text ships. The file lives on the server beside the facts, so the first mate
 writes it. Each recount command reads only public pages or files the sweep can
 copy from the data root (`cv.md`, `config/profile.yml`). While it does
 not exist, the Friday read-back says so on the card, flags no number as true or
-false, and asks the first mate to create it.
+false (differences in other facts still show), and asks the first mate to create it.
 
 ## Cadence
 - **Weekday**: the sweep (`job-sites-sweep`): feeds, inboxes, one card.

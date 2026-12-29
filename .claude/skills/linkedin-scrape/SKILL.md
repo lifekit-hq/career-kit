@@ -16,7 +16,6 @@ description: >-
 > because it uses the client's own LinkedIn account. The crew reads LinkedIn only
 > from Infinitary's task browser, under the rule in `/job-sites-sweep`; this skill
 > is not used until it is rebuilt on that browser.
-> to a browser the client has open.
 
 Turn a `linkedin.com/in/<id>` profile into data you can analyze. The tool lives at
 `tools/linkedin-scrape/` in this repo. **Extract exact rendered text from the DOM;

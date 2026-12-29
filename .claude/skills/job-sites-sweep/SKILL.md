@@ -21,11 +21,13 @@ from here (step 8).
 - **Sweep state** (`sweeps/linkedin-hold.json`, `sweeps/<date>.json`): a folder on
   the client's own computer that outlives each task, `$CAREER_KIT_HOME/sweeps/`.
   `$CAREER_KIT_HOME` is the career-kit checkout the sweep runs from. The sweep
-  writes only here.
+  writes only here. `sweeps/owed.json` (shape in `career-upkeep`) lives here too.
 - **Feed files**: career-ops' data folder on the server that runs the weekday
   scan (its checkout's `.career-ops-data` names the folder). The sweep cannot
   write there; it copies each file with `infinitary-files-axi get` and reads the
   copy. Paths are inside that folder:
+  - `numbers.md` (the numbers file, see `career-upkeep`), `cv.md` and
+    `config/profile.yml`: the Friday read-back copies them the same way.
   - `data/scan-receipt.json`: the last scan's receipt; its `date` is the day
     it ran, `errors` and `failed_boards` the boards it could not read.
   - `data/scan-history.tsv`: the seen record, one row per posting the scan has
@@ -70,7 +72,8 @@ The one place this rule lives; other files point here.
 ## Steps
 1. **Check the hold and the day's budget.** Stop LinkedIn writes if
    `sweeps/linkedin-hold.json` exists. Read today's counts from
-   `sweeps/<date>.json` (`{"linkedin_page_loads": n, "sends": n, "sent": [...]}`;
+   `sweeps/<date>.json` (`{"linkedin_page_loads": n, "sends": n, "sent": [...],
+   "shown": [...]}`;
    absent means zero) in the sweep state folder. Update it after every page load
    and every send, not only at the end, and stop short of either limit. Each
    `sent` entry names the card and item whose yes allowed it.
@@ -80,14 +83,19 @@ The one place this rule lives; other files point here.
    (`djinni.co/jobs/rss/` with the client's jobs-page filters) among them,
    through a private local parser kept only in that data folder.
    - New postings are the `scan-history.tsv` rows with status `added` first
-     seen after the date of the newest earlier `sweeps/<date>.json` (every such
-     row on the first sweep). An older row is a repeat and is skipped.
+     seen after the date of the newest `sweeps/<date>.json` dated before today
+     (every such row on the first sweep). An older row is a repeat and is
+     skipped. A second sweep on the same day skips the postings today's file
+     already lists under `shown`; each sweep adds the postings it showed.
    - A posting on `djinni.co/jobs/` takes its company, location and Apply route
      from `postings.json`, by the id in its URL.
    - If a file is missing or the receipt's `date` is more than one day old, say
      so on the card instead of falling back to another source.
    - **Never** use LinkedIn job search.
-3. **Inboxes, task browser.** Open LinkedIn messaging, then Djinni messages. On a
+3. **Inboxes, task browser.** Open LinkedIn messaging (LinkedIn marks the
+   newest thread read as it opens, so read that thread as unread if it was
+   unread before, and say so on the card), then Djinni
+   messages. On a
    sign-in page, hand the browser to the client (a sign-in hand-off card) and go
    on after. A captcha, identity check or warning is handed to the client the
    same way, never answered by the crew, and stops LinkedIn writes (rule 4). Read only unread threads; keep each page load counted. Skip a
@@ -101,6 +109,18 @@ The one place this rule lives; other files point here.
 6. **First sweep only**: propose Djinni profile text matching the CV master and
    the LinkedIn text already drafted for the client, as a separate item, noting whether a Djinni profile
    exists.
+6a. **Fridays: read-back**, before step 7, so differences join the card. Save
+   the own LinkedIn profile to PDF (one page load, counted; the save opens a
+   second tab, close it) and read the own
+   posts (one more counted load); read the Djinni profile through its public page, not the edit form; read the GitHub
+   profile README and pins signed out (not a LinkedIn load). Copy the facts
+   from the data root and read the numbers file; recount each number with its
+   command, which reads only public pages or copied files. If the numbers file is missing,
+   say so on the card and ask the first mate to create it. Show each
+   difference from the data root as a profile-change item with its own yes.
+   A difference in a CV fact is handed to the first mate with needs_firstmate,
+   never edited here. Check only owed entries with `written_at` set, and remove each that reads
+   back as approved.
 7. **One card.** Postings (each with apply / skip; a Djinni-only posting shows its
    cover message with edit, and says the client's Djinni profile goes with it), messages (each with its
    draft, send / edit / skip) and profile changes (each with its text), every
@@ -113,9 +133,17 @@ The one place this rule lives; other files point here.
    screenshot the confirmation. An unclear outcome is not a send: never press
    again; ask the client.
 9. **Act, one item at a time**, only on ticked items, within rule 5. Stop on
-   rule 4. Report what was sent, what was skipped and the counts. List each Djinni
+   rule 4. Also act on `sweeps/owed.json` (see `career-upkeep`): each entry is a
+   change the client already approved on another card, naming that card and
+   item, with the exact text. Write an entry only when its `written_at` is
+   absent, only that text, inside the same budget and rules; set `written_at`
+   after any attempt and list it with the sends. An unclear outcome is not a
+   retry: ask the client, as in step 8. Never write an entry twice; the
+   Friday read-back removes it once the surface reads back right.
+   Report what was sent, what was skipped and the counts. List each Djinni
    application (company, title, link, time) and hand the list to the first mate
    with needs_firstmate, to record as Applied in career-ops on the server; the
    sweep cannot write there.
-10. **A dry sweep** runs steps 1 to 7 and sends nothing: the card shows the
-   proposals and says no sends were made.
+10. **A dry sweep** runs steps 1 to 7 (and 6a on a Friday) and sends
+   nothing: the card shows the proposals, lists each unwritten owed entry as
+   would-write, and says no sends were made.
